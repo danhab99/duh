@@ -85,12 +85,18 @@ lib/              the engine; every operation lives in lib/src/ops
 cli/              the command line: parse, call lib::ops, print
 studio/           duh Studio (Flutter)
 studio/native/    the Rust bridge Studio loads (flutter_rust_bridge)
-studio/windows/   the Windows window code, and the one-file launcher
-nix/              how Nix builds crates, checks the runtime ban, and
-                  builds the Windows app on Linux
+studio/windows/   the one-file Windows launcher
+nix/              how Nix builds crates, checks the runtime ban, makes
+                  Flutter's platform code, and builds the Windows app on Linux
 docs/             the documentation
 demo.sh           the standard (below)
 ```
+
+Only duh's own code is committed. The platform code `flutter create`
+writes (the Linux and Windows runners) is made by Nix from the pinned
+Flutter at build time, with duh's few changes to it applied in
+`nix/studio-scaffold.nix`; `just studio-scaffold` puts a copy in `studio/`
+(git-ignored) for running the app with Flutter while developing.
 
 **New behaviour goes in the library first.** The command line and the app
 are thin shells over `lib::ops`: they parse input, call one operation,

@@ -267,8 +267,9 @@ lib/            the engine; every operation lives in lib/src/ops
 cli/            the command line: parse, call lib::ops, print
 studio/         duh Studio (Flutter)
 studio/native/  the Rust bridge Studio loads (flutter_rust_bridge)
-studio/windows/ the Windows window code, and the one-file launcher
-nix/            how Nix builds the Windows app on Linux
+studio/windows/ the one-file Windows launcher
+nix/            how Nix builds everything, including Flutter's platform
+                code (not committed) and the Windows app on Linux
 docs/           design notes
 ```
 
