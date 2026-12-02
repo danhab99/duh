@@ -28,13 +28,16 @@ demo:
 check:
     nix flake check -L
 
-v := `nix eval --raw .#version.x86_64-linux`
-
+# Print duh's version (flake.nix): the CLI's and duh Studio's.
 version:
-    git add ./cli/Cargo.toml 
-    git commit -m "{{v}}"
-    git tag {{v}}
+    @nix eval --raw .#version.x86_64-linux
 
+# Tag a release of that version (as vX.Y.Z, which the release workflow
+# builds and publishes). To bump it: change flake.nix, every Cargo.toml and
+# studio/pubspec.yaml, re-lock, run `just nix-crates`; `nix flake check`
+# fails until they agree. The tag's message is the release's title and notes.
+tag-release:
+    git tag -a "v$(nix eval --raw .#version.x86_64-linux)"
 
 # Remake each Cargo.nix (the crate graph Nix builds from, one derivation
 # per crate) from its Cargo.lock. Run after changing a lockfile; commit both.
