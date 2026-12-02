@@ -7,9 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-use std::sync::OnceLock;
 
-use opendal::layers::BlockingLayer;
 use opendal::{Operator, Scheme};
 
 use crate::space::SpaceResult;
@@ -17,27 +15,20 @@ use crate::space::SpaceResult;
 /// The storage handle a space is built on.
 pub type Store = opendal::BlockingOperator;
 
-/// Runtime driving backends that only have async APIs (most network
-/// services). Created on first use and kept for the life of the process.
-fn runtime() -> SpaceResult<&'static tokio::runtime::Runtime> {
-    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
-    if let Some(rt) = RUNTIME.get() {
-        return Ok(rt);
-    }
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()?;
-    Ok(RUNTIME.get_or_init(|| rt))
-}
-
-/// Turn any operator into a [`Store`], adding opendal's blocking layer
-/// (backed by duh's runtime) when the service has no native blocking API.
+/// Turn any operator into a [`Store`].
+///
+/// duh runs no async runtime, so only services with a native blocking API
+/// (the local filesystem among them) can be used directly. The others —
+/// most network services — wait on blocking backends of their own.
 pub fn from_operator(op: Operator) -> SpaceResult<Store> {
     if op.info().native_capability().blocking {
         return Ok(op.blocking());
     }
-    let _guard = runtime()?.enter();
-    Ok(op.layer(BlockingLayer::create()?).blocking())
+    Err(format!(
+        "{} places can't be reached yet: duh is replacing how it talks to network storage",
+        op.info().scheme()
+    )
+    .into())
 }
 
 /// A store on the local filesystem rooted at `root` (a space's `.duh/`).

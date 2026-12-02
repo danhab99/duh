@@ -779,7 +779,6 @@ dependencies = [
  "clap_mangen",
  "globwalk",
  "lib",
- "opendal",
  "tempfile",
  "walkdir",
 ]
@@ -1577,7 +1576,6 @@ dependencies = [
  "sha2",
  "suppaftp",
  "tempfile",
- "tokio",
  "toml",
  "url",
 ]
