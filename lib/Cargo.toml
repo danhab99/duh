@@ -19,50 +19,56 @@ serde_bytes = "0.11.19"
 gearhash = "0.1.3"
 globwalk = "0.9.1"
 url = "2.5.8"
-# opendal 0.52's FTP backend breaks with suppaftp >= 6.1 (TLS connector API
-# change); pin until opendal is upgraded.
-suppaftp = { version = "=6.0.7", default-features = false }
-# Every opendal backend that behaves like a filesystem (object stores, file
-# protocols, cloud drives; http for read-only clones; memory for tests).
-# Databases and caches are deliberately left out: caches evict objects and
-# databases cap value sizes, neither of which a repository can survive.
-opendal = { version = "0.52.0", features = [
-    "services-s3",
-    "services-gcs",
-    "services-azblob",
-    "services-oss",
-    "services-obs",
-    "services-cos",
-    "services-b2",
-    "services-swift",
-    "services-upyun",
-    "services-supabase",
-    "services-vercel-blob",
-    "services-lakefs",
-    "services-fs",
-    "services-ftp",
-    "services-webdav",
-    "services-webhdfs",
-    "services-hdfs-native",
-    "services-azfile",
-    "services-azdls",
-    "services-dbfs",
-    "services-alluxio",
-    "services-ipmfs",
-    "services-gdrive",
-    "services-onedrive",
-    "services-dropbox",
-    "services-pcloud",
-    "services-koofr",
-    "services-yandex-disk",
-    "services-aliyun-drive",
-    "services-seafile",
-    "services-icloud",
-    "services-http",
-    "services-memory",
-] }
+# Storage backends come from opendal, through a fork that removes its
+# remaining ties to tokio (github.com/danhab99/opendal, branch
+# plainwire/no-runtime-0.59: v0.59.5 plus small patches). Every crate is
+# pinned to the same commit and built without default features, so no
+# async runtime is built in (see deny.toml).
+#
+# Every opendal backend that behaves like a filesystem and needs no runtime
+# (object stores, file protocols, cloud drives; http and ipfs for read-only
+# clones). Databases and caches are deliberately left out: caches evict
+# objects and databases cap value sizes, neither of which a repository can
+# survive. The local disk is duh's own (lib/src/store.rs); FTP, FTPS and
+# SFTP are plainwire's; HDFS is reached through WebHDFS.
+opendal-core = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+# What a program with no async runtime needs from OpenDAL: a blocking HTTP
+# transport, FTP/FTPS and SFTP backends, and a credential-file reader
+# (plainwire, ~/Documents/rust/plainwire; a local ref for now).
+plainwire_opendal = { git = "https://github.com/danhab99/plainwire", rev = "011b9c8d2208c2cd483715ef10ca7027c1f0cdd0" }
+opendal-service-aliyun-drive = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-alluxio = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-azblob = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-azdls = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-azfile = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-b2 = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-cos = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-dbfs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-dropbox = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-gdrive = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-gcs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-github = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-http = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-ipfs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-ipmfs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-koofr = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-lakefs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-obs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-onedrive = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-oss = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-pcloud = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-s3 = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-seafile = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-swift = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-tos = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-upyun = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-vercel-blob = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-webdav = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-webhdfs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-yandex-disk = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
 
-# SFTP goes through the system's OpenSSH client, which the `openssh` crate
-# only supports on Unix. Windows builds have every other backend.
-[target.'cfg(unix)'.dependencies]
-opendal = { version = "0.52.0", features = ["services-sftp"] }
+# reqsign-google 3.0.4 with its tokio timer made optional (the timeout on
+# executable-sourced Google credentials), so GCS needs no runtime. A local
+# ref for now.
+[patch.crates-io]
+reqsign-google = { git = "https://github.com/danhab99/reqsign", rev = "0566924924f6806016350fdca272b6b500c5cb0b" }

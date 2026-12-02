@@ -98,21 +98,15 @@ impl Space {
     /// ones, so later layers don't report them twice.
     fn check_objects(&self, report: &mut CheckReport) -> SpaceResult<HashSet<Hash>> {
         let mut damaged = HashSet::new();
-        if !self.store().exists("objects/")? {
-            return Ok(damaged);
-        }
-        for entry in self.store().list_with("objects/").recursive(true).call()? {
-            if !entry.metadata().is_file() {
-                continue;
-            }
-            let key = entry.path();
+        for entry in self.store().list("objects/", true)? {
+            let key = entry.key();
             let name: String = key.trim_start_matches("objects/").chars().filter(|c| *c != '/').collect();
             let Ok(hash) = Hash::from_string(name) else {
                 report.problems.push(format!("'{}' in the object store isn't named like an object", key));
                 continue;
             };
             report.objects += 1;
-            let bytes = self.store().read(key)?.to_vec();
+            let Some(bytes) = self.store().get(key)? else { continue };
             if Hash::digest_slice(&bytes)? != hash {
                 report.problems.push(format!("stored object {} is damaged: its bytes have changed", short(&hash)));
                 damaged.insert(hash);
@@ -129,15 +123,10 @@ impl Space {
     fn check_roots(&self, report: &mut CheckReport) -> SpaceResult<Vec<(Hash, String)>> {
         let mut roots = Vec::new();
         for dir in ["refs/", "reflog/"] {
-            if !self.store().exists(dir)? {
-                continue;
-            }
-            for entry in self.store().list_with(dir).recursive(true).call()? {
-                if !entry.metadata().is_file() {
-                    continue;
-                }
-                let key = entry.path().to_string();
-                let text = String::from_utf8_lossy(&self.store().read(&key)?.to_vec()).to_string();
+            for entry in self.store().list(dir, true)? {
+                let key = entry.key().to_string();
+                let Some(bytes) = self.store().get(&key)? else { continue };
+                let text = String::from_utf8_lossy(&bytes).to_string();
                 for line in text.lines() {
                     // Refs hold a hash (or, for HEAD, a draft's name); journal
                     // lines are "<hash> | <message>".

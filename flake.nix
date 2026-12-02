@@ -39,6 +39,15 @@
 
         cliToml = builtins.fromTOML (builtins.readFile ./cli/Cargo.toml);
 
+        # The git repos every Rust build of duh depends on (see
+        # lib/Cargo.toml): the opendal and reqsign forks, and plainwire. One
+        # hash covers all the crates in a repo, fetched once.
+        gitDepHashes = {
+          "opendal-core-0.59.5" = "sha256-t4lGzC0+02qxAEdE2p3i4xCII1pEalEIeeD7PaOwHME=";
+          "plainwire_opendal-0.0.0" = "sha256-x5X9QkHZQ84ANDIuof5dYJ4ol5OKx0XKhvi4riFkQkw=";
+          "reqsign-google-3.0.4" = "sha256-5WoLABlMbb/vlVmeAzTF02bXdcPXl0iWhVdvhN9R/kY=";
+        };
+
         src = builtins.path {
           path = ./.;
           name = "duh-source";
@@ -92,7 +101,10 @@
 
           # Every crate is fetched by Nix from the checksums in Cargo.lock;
           # no vendoring step or hand-maintained hash.
-          cargoLock.lockFile = ./cli/Cargo.lock;
+          cargoLock = {
+            lockFile = ./cli/Cargo.lock;
+            outputHashes = gitDepHashes;
+          };
 
           preBuild = cliBanCheck;
 
@@ -146,7 +158,10 @@
           version = "0.1.0";
           inherit src;
           setSourceRoot = "sourceRoot=$(echo */studio/native)";
-          cargoLock.lockFile = ./studio/native/Cargo.lock;
+          cargoLock = {
+            lockFile = ./studio/native/Cargo.lock;
+            outputHashes = gitDepHashes;
+          };
           nativeBuildInputs = with pkgs; [ pkg-config ];
           # The bridge catches Rust panics and reports them to Dart, so
           # unlike the CLI it must not be built with panic = abort.
@@ -310,7 +325,7 @@
 
         # duh Studio for Windows, as one .exe, built here (see the file).
         studioWindows = import ./nix/studio-windows.nix {
-          inherit pkgs studioSrc;
+          inherit pkgs studioSrc gitDepHashes;
           rustSrc = src;
         };
 

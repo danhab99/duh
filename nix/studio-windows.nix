@@ -13,7 +13,7 @@
 #   4. duh's engine, cross-compiled from Rust as a DLL.
 #
 # The launcher then packs the whole folder into one .exe.
-{ pkgs, studioSrc, rustSrc }:
+{ pkgs, studioSrc, rustSrc, gitDepHashes }:
 let
   inherit (pkgs) lib;
   flutter = pkgs.flutter;
@@ -138,7 +138,10 @@ let
     version = "0.1.0";
     src = rustSrc;
     setSourceRoot = "sourceRoot=$(echo */studio/native)";
-    cargoLock.lockFile = ../studio/native/Cargo.lock;
+    cargoLock = {
+      lockFile = ../studio/native/Cargo.lock;
+      outputHashes = gitDepHashes;
+    };
     doCheck = false;
     env.CARGO_PROFILE_RELEASE_LTO = "thin";
     env.CARGO_PROFILE_RELEASE_STRIP = "symbols";

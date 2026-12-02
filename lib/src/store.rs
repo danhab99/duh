@@ -1,63 +1,314 @@
-//! Storage backends for spaces.
+//! Storage for spaces.
 //!
 //! A [`Space`](crate::space::Space) keeps all of its metadata (objects, refs,
-//! index, config, reflogs) in a [`Store`]: an opendal operator injected at
-//! construction. Any opendal service works — local disk, S3, GCS, WebDAV,
-//! in-memory, … — because the space only ever talks to the operator.
+//! index, config, reflogs) in a [`Store`]: a place that holds bytes under
+//! keys, injected at construction. The space only ever gets, sets, checks,
+//! lists and deletes keys, so it neither knows nor cares where they live.
+//!
+//! A store is either the local disk, which duh handles itself with plain
+//! blocking file I/O, or a network place reached through an opendal backend
+//! (S3, WebDAV, a cloud drive, …). duh runs no async runtime: opendal's
+//! calls are futures, and plainwire's `block_on` waits for each one on the
+//! calling thread. HTTP goes through plainwire's blocking transport, and
+//! FTP, FTPS and SFTP through plainwire's blocking backends.
 
+use std::future::IntoFuture;
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Once};
 
-use opendal::{Operator, Scheme};
+use opendal_core::{ErrorKind, Operator, OperatorRegistry};
+use plainwire_opendal::block_on;
 
 use crate::space::SpaceResult;
 
-/// The storage handle a space is built on.
-pub type Store = opendal::BlockingOperator;
+/// A key a [`Store::list`] found: a value, or a directory of keys.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    key: String,
+    dir: bool,
+}
 
-/// Turn any operator into a [`Store`].
-///
-/// duh runs no async runtime, so only services with a native blocking API
-/// (the local filesystem among them) can be used directly. The others —
-/// most network services — wait on blocking backends of their own.
-pub fn from_operator(op: Operator) -> SpaceResult<Store> {
-    if op.info().native_capability().blocking {
-        return Ok(op.blocking());
+impl Entry {
+    /// The whole key; a directory's ends with `/`.
+    pub fn key(&self) -> &str {
+        &self.key
     }
-    Err(format!(
-        "{} places can't be reached yet: duh is replacing how it talks to network storage",
-        op.info().scheme()
-    )
-    .into())
+
+    /// The last part of the key, without a directory's trailing `/`.
+    pub fn name(&self) -> &str {
+        let key = self.key.trim_end_matches('/');
+        key.rsplit('/').next().unwrap_or(key)
+    }
+
+    pub fn is_dir(&self) -> bool {
+        self.dir
+    }
 }
 
-/// A store on the local filesystem rooted at `root` (a space's `.duh/`).
-/// Writes go through a temporary file so objects are never half-written.
+/// Where a space keeps its bytes.
+#[derive(Clone, Debug)]
+pub struct Store(Backend);
+
+#[derive(Clone, Debug)]
+enum Backend {
+    /// A folder on this machine: a space's `.duh/`, or a bare space.
+    Local(Arc<PathBuf>),
+    /// A network place, through opendal.
+    Remote(Operator),
+}
+
+impl Store {
+    /// The bytes under `key`; `None` if there are none.
+    pub fn get(&self, key: &str) -> SpaceResult<Option<Vec<u8>>> {
+        match &self.0 {
+            Backend::Local(root) => match std::fs::read(local_path(root, key)) {
+                Ok(bytes) => Ok(Some(bytes)),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(e.into()),
+            },
+            Backend::Remote(op) => match block_on(op.read(key)) {
+                Ok(buf) => Ok(Some(buf.to_vec())),
+                Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(e.into()),
+            },
+        }
+    }
+
+    /// Put `bytes` under `key`, replacing what was there. A reader sees the
+    /// old bytes or the new ones, never part of either.
+    pub fn set(&self, key: &str, bytes: Vec<u8>) -> SpaceResult<()> {
+        match &self.0 {
+            Backend::Local(root) => local_set(root, key, &bytes),
+            Backend::Remote(op) => block_on(op.write(key, bytes)).map(|_| ()).map_err(Into::into),
+        }
+    }
+
+    /// Whether `key` holds bytes; for a key ending in `/`, whether that
+    /// directory exists.
+    pub fn has(&self, key: &str) -> SpaceResult<bool> {
+        match &self.0 {
+            Backend::Local(root) => {
+                let path = local_path(root, key);
+                Ok(if is_dir_key(key) { path.is_dir() } else { path.is_file() })
+            }
+            Backend::Remote(op) => block_on(op.exists(key)).map_err(Into::into),
+        }
+    }
+
+    /// The keys directly inside the directory `prefix` (`""` for the top),
+    /// or with `deep`, every value under it at any depth (no directories).
+    /// A directory that doesn't exist lists as empty.
+    pub fn list(&self, prefix: &str, deep: bool) -> SpaceResult<Vec<Entry>> {
+        let prefix = dir_prefix(prefix);
+        let mut entries = match &self.0 {
+            Backend::Local(root) => {
+                let mut out = Vec::new();
+                local_list(root, &prefix, deep, &mut out)?;
+                out
+            }
+            Backend::Remote(op) => {
+                let at = if prefix.is_empty() { "/" } else { prefix.as_str() };
+                let listed = match block_on(op.list_with(at).recursive(deep).into_future()) {
+                    Ok(listed) => listed,
+                    Err(e) if e.kind() == ErrorKind::NotFound => Vec::new(),
+                    Err(e) => return Err(e.into()),
+                };
+                listed
+                    .into_iter()
+                    .map(|e| Entry {
+                        key: e.path().trim_start_matches('/').to_string(),
+                        dir: e.metadata().is_dir(),
+                    })
+                    // opendal lists a directory as one of its own entries.
+                    .filter(|e| e.key != prefix && !e.key.is_empty())
+                    .filter(|e| !(deep && e.dir))
+                    .collect()
+            }
+        };
+        entries.sort_by(|a, b| a.key.cmp(&b.key));
+        Ok(entries)
+    }
+
+    /// Remove `key`. Removing a key that isn't there is not an error.
+    pub fn delete(&self, key: &str) -> SpaceResult<()> {
+        match &self.0 {
+            Backend::Local(root) => match std::fs::remove_file(local_path(root, key)) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+                _ => Ok(()),
+            },
+            Backend::Remote(op) => block_on(op.delete(key)).map_err(Into::into),
+        }
+    }
+}
+
+/// A store on the local disk rooted at `root` (a space's `.duh/`).
 pub fn local(root: &Path) -> SpaceResult<Store> {
-    let root = root.to_str().ok_or("non-UTF-8 path")?;
-    let builder = opendal::services::Fs::default()
-        .root(root)
-        .atomic_write_dir(&format!("{}/.tmp", root.trim_end_matches('/')));
-    from_operator(Operator::new(builder)?.finish())
+    Ok(Store(Backend::Local(Arc::new(root.to_path_buf()))))
 }
 
-/// Opendal service and options for `url`, merged with `options` (which win).
+/// A store that lives in memory and is gone when dropped.
+#[cfg(test)]
+pub(crate) fn memory() -> Store {
+    register_backends();
+    Store(Backend::Remote(Operator::via_iter("memory", Vec::new()).expect("memory backend")))
+}
+
+// --- The local disk -------------------------------------------------------
+
+/// Scratch space inside a local store for writing values whole.
+const LOCAL_TMP: &str = ".tmp";
+
+fn is_dir_key(key: &str) -> bool {
+    key.is_empty() || key == "/" || key.ends_with('/')
+}
+
+/// `""` for the top, else the directory with one trailing `/`.
+fn dir_prefix(prefix: &str) -> String {
+    let p = prefix.trim_start_matches('/');
+    if p.is_empty() || p.ends_with('/') {
+        p.to_string()
+    } else {
+        format!("{p}/")
+    }
+}
+
+fn local_path(root: &Path, key: &str) -> PathBuf {
+    root.join(key.trim_start_matches('/'))
+}
+
+/// Write to a fresh file in `.tmp/`, then rename it into place: renaming
+/// within one filesystem replaces the target in one step.
+fn local_set(root: &Path, key: &str, bytes: &[u8]) -> SpaceResult<()> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let dest = local_path(root, key);
+    let tmp_dir = root.join(LOCAL_TMP);
+    std::fs::create_dir_all(&tmp_dir)?;
+    let tmp = tmp_dir.join(format!(
+        "{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::write(&tmp, bytes)?;
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    if let Err(e) = std::fs::rename(&tmp, &dest) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+    Ok(())
+}
+
+fn local_list(root: &Path, prefix: &str, deep: bool, out: &mut Vec<Entry>) -> SpaceResult<()> {
+    let dir = local_path(root, prefix);
+    let read = match std::fs::read_dir(&dir) {
+        Ok(read) => read,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.into()),
+    };
+    for item in read {
+        let item = item?;
+        let name = item.file_name().to_string_lossy().to_string();
+        if prefix.is_empty() && name == LOCAL_TMP {
+            continue; // the store's own scratch space, not a key
+        }
+        if item.file_type()?.is_dir() {
+            let key = format!("{prefix}{name}/");
+            if deep {
+                local_list(root, &key, true, out)?;
+            } else {
+                out.push(Entry { key, dir: true });
+            }
+        } else {
+            out.push(Entry { key: format!("{prefix}{name}"), dir: false });
+        }
+    }
+    Ok(())
+}
+
+// --- Network places -------------------------------------------------------
+
+/// Make duh's network backends known to opendal, and plainwire's blocking
+/// HTTP transport and credential reader its defaults, once per process.
+fn register_backends() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        plainwire_opendal::install_defaults();
+        let r = OperatorRegistry::get();
+        plainwire_opendal::register_services(r); // ftp, ftps, sftp
+        opendal_service_aliyun_drive::register_aliyun_drive_service(r);
+        opendal_service_alluxio::register_alluxio_service(r);
+        opendal_service_azblob::register_azblob_service(r);
+        opendal_service_azdls::register_azdls_service(r);
+        opendal_service_azfile::register_azfile_service(r);
+        opendal_service_b2::register_b2_service(r);
+        opendal_service_cos::register_cos_service(r);
+        opendal_service_dbfs::register_dbfs_service(r);
+        opendal_service_dropbox::register_dropbox_service(r);
+        opendal_service_gcs::register_gcs_service(r);
+        opendal_service_gdrive::register_gdrive_service(r);
+        opendal_service_github::register_github_service(r);
+        opendal_service_http::register_http_service(r);
+        opendal_service_ipfs::register_ipfs_service(r);
+        opendal_service_ipmfs::register_ipmfs_service(r);
+        opendal_service_koofr::register_koofr_service(r);
+        opendal_service_lakefs::register_lakefs_service(r);
+        opendal_service_obs::register_obs_service(r);
+        opendal_service_onedrive::register_onedrive_service(r);
+        opendal_service_oss::register_oss_service(r);
+        opendal_service_pcloud::register_pcloud_service(r);
+        opendal_service_s3::register_s3_service(r);
+        opendal_service_seafile::register_seafile_service(r);
+        opendal_service_swift::register_swift_service(r);
+        opendal_service_tos::register_tos_service(r);
+        opendal_service_upyun::register_upyun_service(r);
+        opendal_service_vercel_blob::register_vercel_blob_service(r);
+        opendal_service_webdav::register_webdav_service(r);
+        opendal_service_webhdfs::register_webhdfs_service(r);
+        opendal_service_yandex_disk::register_yandex_disk_service(r);
+    });
+}
+
+/// The backends a URL can name in this build.
+fn backends() -> std::collections::HashSet<String> {
+    register_backends();
+    OperatorRegistry::get().schemes()
+}
+
+/// opendal services that are databases or caches, not places for a space.
+const NOT_FILESYSTEMS: &[&str] = &[
+    "cacache", "cloudflare-kv", "d1", "dashmap", "etcd", "foundationdb", "foyer", "ghac", "gridfs",
+    "memcached", "mini-moka", "moka", "mongodb", "mysql", "persy", "postgresql", "redb", "redis",
+    "rocksdb", "sled", "sqlite", "surrealdb", "tikv", "vercel-artifacts",
+];
+
+/// Places duh used to reach whose opendal backends were removed upstream.
+const GONE: &[&str] = &["icloud", "supabase"];
+
+/// The HDFS namenode's native RPC ports. WebHDFS, which duh speaks, is on
+/// the namenode's HTTP port instead.
+const HDFS_RPC_PORTS: &[u16] = &[8020, 8022, 9000];
+const WEBHDFS_PORT: u16 = 9870;
+
+/// Backend name and options for `url`, merged with `options` (which win).
 ///
-/// - Plain paths and `file://` URLs point at a local space: its worktree
-///   (containing `.duh/`) or the metadata directory itself.
-/// - Any other URL's scheme names an opendal service (`s3://bucket/path`,
-///   `gcs://…`, `webdav://host/path`, `memory://`, …; underscores in
-///   service names become hyphens, e.g. `yandex-disk://`). The host, port,
-///   user info and path become the usual options (`bucket` for s3/gcs/…,
-///   `endpoint`, `root`, …) and query parameters are passed through, so
-///   `s3://bucket/repo?region=eu-west-1` works.
-/// - `options` carries everything else a service needs (credentials,
-///   region, …) under opendal's option names for that service.
+/// The URL's scheme names an opendal backend (`s3://bucket/path`,
+/// `webdav://host/path`, `yandex-disk://…`; underscores are accepted for
+/// hyphens). The host, port, user info and path become the usual options
+/// (`bucket` for s3/oss/…, `endpoint`, `root`, …) and query parameters are
+/// passed through, so `s3://bucket/repo?region=eu-west-1` works. `options`
+/// carries everything else a backend needs (credentials, region, …) under
+/// opendal's option names for that backend.
+///
+/// `hdfs://namenode/path` goes through WebHDFS, on port 9870 unless the URL
+/// names another HTTP port.
 pub fn config_for_url(
     url: &str,
     options: &[(String, String)],
-) -> SpaceResult<(Scheme, Vec<(String, String)>)> {
-    let (scheme, mut pairs) = parse_url(url)?;
+) -> SpaceResult<(String, Vec<(String, String)>)> {
+    let parsed = url::Url::parse(url)?;
+    let (scheme, mut pairs) = remote_pairs(&parsed, url)?;
     for (k, v) in options {
         upsert(&mut pairs, k, v.clone());
     }
@@ -68,7 +319,7 @@ pub fn config_for_url(
 /// requiring a local path to exist yet.
 pub fn validate_url(url: &str) -> SpaceResult<()> {
     match url::Url::parse(url) {
-        Ok(u) if u.scheme() != "file" => parse_url(url).map(|_| ()),
+        Ok(u) if u.scheme() != "file" => remote_pairs(&u, url).map(|_| ()),
         _ => Ok(()),
     }
 }
@@ -94,10 +345,30 @@ pub fn parse_option(s: &str) -> SpaceResult<(String, String)> {
     }
 }
 
-/// A store for `url` with extra service `options` (see [`config_for_url`]).
+/// A store for `url` with extra backend `options` (see [`config_for_url`]).
+/// Plain paths and `file://` URLs are local: a space's worktree (holding
+/// `.duh/`) or the metadata directory itself.
 pub fn from_url(url: &str, options: &[(String, String)]) -> SpaceResult<Store> {
+    let local_path = match url::Url::parse(url) {
+        Ok(u) if u.scheme() == "file" => {
+            Some(u.to_file_path().map_err(|_| format!("invalid file URL '{}'", url))?)
+        }
+        Ok(_) => None,
+        Err(url::ParseError::RelativeUrlWithoutBase) => {
+            let path = PathBuf::from(url);
+            Some(if path.is_absolute() { path } else { std::env::current_dir()?.join(path) })
+        }
+        Err(e) => return Err(Box::new(e)),
+    };
+    if let Some(path) = local_path {
+        // A space's `.duh` folder when it has one, else the folder itself (a
+        // bare space, or an empty folder the first send will start a space
+        // in). Whether a space is there is for the caller to decide.
+        let meta = path.join(crate::utils::SPACE_METADATA_DIR_NAME);
+        return local(if meta.is_dir() { &meta } else { &path });
+    }
     let (scheme, pairs) = config_for_url(url, options)?;
-    from_operator(Operator::via_iter(scheme, pairs)?)
+    Ok(Store(Backend::Remote(Operator::via_iter(scheme, pairs)?)))
 }
 
 fn upsert(pairs: &mut Vec<(String, String)>, key: &str, value: String) {
@@ -108,51 +379,23 @@ fn upsert(pairs: &mut Vec<(String, String)>, key: &str, value: String) {
     }
 }
 
-/// Resolve a local path to fs options: a space's `.duh` folder when it has
-/// one, else the folder itself (a bare space, or an empty folder the first
-/// send will start a space in). Whether a space is there is for the caller
-/// to decide, as for every other kind of place.
-fn local_pairs(_url: &str, path: PathBuf) -> SpaceResult<(Scheme, Vec<(String, String)>)> {
-    let meta = path.join(crate::utils::SPACE_METADATA_DIR_NAME);
-    let root = if meta.is_dir() { meta } else { path };
-    // Files are written whole through `.tmp/`, which opendal makes as soon
-    // as the place is opened. Only make it where a space is or is about to
-    // be, so a refused send leaves someone else's folder untouched.
-    let ours = root.join("config").is_file()
-        || std::fs::read_dir(&root).map_or(true, |mut d| d.next().is_none());
-    let root_s = root.to_string_lossy().to_string();
-    let mut pairs = vec![("root".to_string(), root_s.clone())];
-    if ours {
-        pairs.push(("atomic_write_dir".into(), format!("{}/.tmp", root_s.trim_end_matches('/'))));
-    }
-    Ok((Scheme::Fs, pairs))
+/// Backends whose URL host names a bucket rather than a server.
+fn host_is_bucket(scheme: &str) -> bool {
+    matches!(scheme, "s3" | "gcs" | "oss" | "obs" | "cos" | "b2" | "tos")
 }
 
-/// Services whose URL host names a bucket/container rather than a server.
-fn host_is_bucket(scheme: &Scheme) -> bool {
-    matches!(
-        scheme,
-        Scheme::S3 | Scheme::Gcs | Scheme::Oss | Scheme::Obs | Scheme::Cos | Scheme::B2
-    )
-}
-
-/// The opendal service for a URL scheme, if duh supports it.
-fn scheme_for(name: &str, url: &str) -> SpaceResult<Scheme> {
-    let scheme = match name {
-        // HDFS goes through the pure-Rust client (no JVM needed).
-        "hdfs" => Scheme::HdfsNative,
-        "https" => Scheme::Http,
-        // URL schemes can't contain '_', so opendal's `vercel_blob`,
-        // `yandex_disk`, … are written `vercel-blob://`, `yandex-disk://`.
-        // Scheme::from_str maps unknown names to Scheme::Custom.
-        other => match Scheme::from_str(&other.replace('-', "_")) {
-            Ok(Scheme::Custom(_)) | Err(_) => {
-                return Err(format!("unknown storage scheme '{}' in '{}'", name, url).into())
-            }
-            Ok(s) => s,
-        },
+/// The backend for a URL scheme, if this build has it.
+fn backend_for(name: &str, url: &str) -> SpaceResult<String> {
+    let name = name.replace('_', "-");
+    let scheme = match name.as_str() {
+        "https" => "http",
+        "hdfs" => "webhdfs",
+        other => other,
     };
-    if !Scheme::enabled().contains(&scheme) {
+    if backends().contains(scheme) {
+        return Ok(scheme.to_string());
+    }
+    if NOT_FILESYSTEMS.contains(&scheme) {
         return Err(format!(
             "'{}' isn't a backend duh supports: repositories need a filesystem-like store \
              (object storage, a file protocol or a cloud drive), not a database or cache",
@@ -160,46 +403,45 @@ fn scheme_for(name: &str, url: &str) -> SpaceResult<Scheme> {
         )
         .into());
     }
-    Ok(scheme)
+    if GONE.contains(&scheme) {
+        return Err(format!(
+            "{} places can't be reached in this version of duh: opendal no longer has a backend for them",
+            name
+        )
+        .into());
+    }
+    Err(format!("unknown storage scheme '{}' in '{}'", name, url).into())
 }
 
-fn parse_url(url: &str) -> SpaceResult<(Scheme, Vec<(String, String)>)> {
-    let parsed = match url::Url::parse(url) {
-        Ok(u) if u.scheme() == "file" => {
-            let path = u
-                .to_file_path()
-                .map_err(|_| format!("invalid file URL '{}'", url))?;
-            return local_pairs(url, path);
-        }
-        Ok(u) => u,
-        Err(url::ParseError::RelativeUrlWithoutBase) => {
-            let path = PathBuf::from(url);
-            let abs = if path.is_absolute() {
-                path
-            } else {
-                std::env::current_dir()?.join(path)
-            };
-            return local_pairs(url, abs);
-        }
-        Err(e) => return Err(Box::new(e)),
-    };
-
-    let scheme = scheme_for(parsed.scheme(), url)?;
+fn remote_pairs(parsed: &url::Url, url: &str) -> SpaceResult<(String, Vec<(String, String)>)> {
+    let scheme = backend_for(parsed.scheme(), url)?;
+    let is_hdfs = parsed.scheme() == "hdfs";
     let mut pairs: Vec<(String, String)> = Vec::new();
 
     if let Some(host) = parsed.host_str() {
         if host_is_bucket(&scheme) {
             upsert(&mut pairs, "bucket", host.to_string());
         } else {
-            // Network services: http(s) endpoint for web-ish protocols,
-            // otherwise keep the URL's own scheme.
-            let proto = match scheme {
-                Scheme::Webdav => "https",
+            // Web protocols get an http(s) endpoint; others keep the URL's
+            // own scheme.
+            let proto = match scheme.as_str() {
+                "webdav" => "https",
+                "webhdfs" => "http",
                 _ => parsed.scheme(),
             };
             let mut endpoint = format!("{}://{}", proto, host);
-            if let Some(port) = parsed.port() {
-                endpoint.push_str(&format!(":{}", port));
+            match parsed.port() {
+                Some(port) if is_hdfs && HDFS_RPC_PORTS.contains(&port) => {
+                    return Err(format!(
+                        "'{}' names the namenode's RPC port {}; duh reaches HDFS through \
+                         WebHDFS, on its HTTP port (usually {})",
+                        url, port, WEBHDFS_PORT
+                    )
+                    .into());
+                }
+                Some(port) => endpoint.push_str(&format!(":{}", port)),
+                None if is_hdfs => endpoint.push_str(&format!(":{}", WEBHDFS_PORT)),
+                None => {}
             }
             upsert(&mut pairs, "endpoint", endpoint);
         }
@@ -229,7 +471,7 @@ mod tests {
     fn s3_url_maps_bucket_root_and_query() {
         let (scheme, pairs) =
             config_for_url("s3://my-bucket/repos/game?region=eu-west-1", &[]).unwrap();
-        assert_eq!(scheme, Scheme::S3);
+        assert_eq!(scheme, "s3");
         assert!(pairs.contains(&("bucket".into(), "my-bucket".into())));
         assert!(pairs.contains(&("root".into(), "/repos/game".into())));
         assert!(pairs.contains(&("region".into(), "eu-west-1".into())));
@@ -250,7 +492,7 @@ mod tests {
     fn webdav_url_becomes_an_https_endpoint() {
         let (scheme, pairs) =
             config_for_url("webdav://user:pw@dav.example.com:8443/remote.php/files", &[]).unwrap();
-        assert_eq!(scheme, Scheme::Webdav);
+        assert_eq!(scheme, "webdav");
         assert!(pairs.contains(&("endpoint".into(), "https://dav.example.com:8443".into())));
         assert!(pairs.contains(&("username".into(), "user".into())));
         assert!(pairs.contains(&("password".into(), "pw".into())));
@@ -271,9 +513,39 @@ mod tests {
     }
 
     #[test]
-    fn hdfs_uses_the_native_client() {
-        let (scheme, _) = config_for_url("hdfs://namenode:9000/repos/x", &[]).unwrap();
-        assert_eq!(scheme, Scheme::HdfsNative);
+    fn hdfs_goes_through_webhdfs() {
+        let (scheme, pairs) = config_for_url("hdfs://namenode/repos/x", &[]).unwrap();
+        assert_eq!(scheme, "webhdfs");
+        assert!(pairs.contains(&("endpoint".into(), "http://namenode:9870".into())), "{:?}", pairs);
+        assert!(pairs.contains(&("root".into(), "/repos/x".into())));
+
+        let (_, pairs) = config_for_url("hdfs://namenode:50070/x", &[]).unwrap();
+        assert!(pairs.contains(&("endpoint".into(), "http://namenode:50070".into())), "{:?}", pairs);
+
+        let err = config_for_url("hdfs://namenode:8020/x", &[]).unwrap_err().to_string();
+        assert!(err.contains("WebHDFS"), "{}", err);
+    }
+
+    #[test]
+    fn places_opendal_dropped_say_so() {
+        let err = config_for_url("icloud://host/x", &[]).unwrap_err().to_string();
+        assert!(err.contains("no longer has a backend"), "{}", err);
+    }
+
+    #[test]
+    fn file_protocols_keep_their_scheme_in_the_endpoint() {
+        for (url, scheme, endpoint) in [
+            ("sftp://ana@host:2222/srv/game", "sftp", "sftp://host:2222"),
+            ("ftp://ana:pw@host/game", "ftp", "ftp://host"),
+            ("ftps://host:990/game", "ftps", "ftps://host:990"),
+        ] {
+            let (got, pairs) = config_for_url(url, &[]).unwrap();
+            assert_eq!(got, scheme, "{}", url);
+            assert!(pairs.contains(&("endpoint".into(), endpoint.into())), "{}: {:?}", url, pairs);
+        }
+        let (_, pairs) = config_for_url("sftp://ana@host/srv/game", &[]).unwrap();
+        assert!(pairs.contains(&("user".into(), "ana".into())));
+        assert!(pairs.contains(&("root".into(), "/srv/game".into())));
     }
 
     #[test]
@@ -283,7 +555,7 @@ mod tests {
             ("https://cdn.example.com/repo", "https://cdn.example.com"),
         ] {
             let (scheme, pairs) = config_for_url(url, &[]).unwrap();
-            assert_eq!(scheme, Scheme::Http);
+            assert_eq!(scheme, "http");
             assert!(pairs.contains(&("endpoint".into(), endpoint.into())), "{:?}", pairs);
             assert!(pairs.contains(&("root".into(), "/repo".into())));
         }
@@ -292,14 +564,50 @@ mod tests {
     /// Every compiled-in backend accepts a URL of its own scheme (options
     /// may still be needed to actually connect).
     #[test]
-    fn every_enabled_backend_has_a_url_form() {
-        for scheme in Scheme::enabled() {
-            if scheme == Scheme::Fs {
-                continue; // local paths, covered elsewhere
-            }
-            let url = format!("{}://host/root", scheme.into_static().replace('_', "-"));
+    fn every_backend_has_a_url_form() {
+        let all = backends();
+        assert!(all.len() >= 33, "{:?}", all);
+        for scheme in all {
+            let url = format!("{}://host/root", scheme);
             let (got, _) = config_for_url(&url, &[]).unwrap_or_else(|e| panic!("{}: {}", url, e));
-            assert_eq!(got, scheme, "{}", url);
+            // https:// is the http backend, keeping the protocol in its endpoint.
+            let want = if scheme == "https" { "http" } else { scheme.as_str() };
+            assert_eq!(got, want, "{}", url);
+        }
+    }
+
+    /// The same calls behave the same on the local disk and on a backend.
+    #[test]
+    fn local_and_backend_stores_agree() {
+        let dir = tempfile::tempdir().unwrap();
+        for store in [local(dir.path()).unwrap(), memory()] {
+            assert_eq!(store.get("config").unwrap(), None);
+            assert!(!store.has("objects/").unwrap());
+            assert!(store.list("objects/", false).unwrap().is_empty());
+
+            store.set("config", b"x".to_vec()).unwrap();
+            store.set("objects/abc/def", b"one".to_vec()).unwrap();
+            store.set("objects/abc/123", b"two".to_vec()).unwrap();
+            store.set("objects/fff/000", b"three".to_vec()).unwrap();
+
+            assert_eq!(store.get("objects/abc/def").unwrap().unwrap(), b"one");
+            assert!(store.has("config").unwrap());
+            assert!(store.has("objects/").unwrap());
+            assert!(!store.has("objects/zzz/000").unwrap());
+
+            let top: Vec<_> = store.list("", false).unwrap().iter().map(|e| e.key().to_string()).collect();
+            assert_eq!(top, ["config", "objects/"], "{:?}", store);
+            let dirs: Vec<_> = store.list("objects/", false).unwrap();
+            assert_eq!(dirs.iter().map(|e| e.name()).collect::<Vec<_>>(), ["abc", "fff"]);
+            assert!(dirs.iter().all(|e| e.is_dir()));
+            let deep: Vec<_> = store.list("objects", true).unwrap().iter().map(|e| e.key().to_string()).collect();
+            assert_eq!(deep, ["objects/abc/123", "objects/abc/def", "objects/fff/000"]);
+
+            store.set("config", b"y".to_vec()).unwrap();
+            assert_eq!(store.get("config").unwrap().unwrap(), b"y");
+            store.delete("objects/abc/def").unwrap();
+            store.delete("objects/abc/def").unwrap();
+            assert_eq!(store.get("objects/abc/def").unwrap(), None);
         }
     }
 }

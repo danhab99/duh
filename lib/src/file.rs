@@ -746,7 +746,7 @@ mod tests {
     }
 
     /// A hash whose first two 3-digit segments are equal (abcabc…) once
-    /// matched itself twice: opendal lists a folder among its own entries.
+    /// matched itself twice: stores once listed a folder among its own entries.
     /// Real hashes like that are rare, so this plants one.
     #[test]
     fn a_hash_repeating_its_first_segment_resolves_once() {

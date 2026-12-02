@@ -229,9 +229,13 @@ impl Read for LazyFileReplay {
                             ))?;
                         let bytes = self
                             .store
-                            .read(&Space::object_key(&hash))
-                            .map_err(|e| io::Error::other(e.to_string()))?;
-                        let obj = Object::from_msgpack(bytes.to_vec())
+                            .get(&Space::object_key(&hash))
+                            .map_err(|e| io::Error::other(e.to_string()))?
+                            .ok_or_else(|| io::Error::new(
+                                io::ErrorKind::NotFound,
+                                "a piece of this file is missing from the space",
+                            ))?;
+                        let obj = Object::from_msgpack(bytes)
                             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
                         let data = match obj {
                             Object::Fragment(Fragment(d)) => d,

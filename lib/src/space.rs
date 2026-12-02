@@ -12,7 +12,7 @@ use std::{
     time::SystemTime,
 };
 
-use crate::store::Store as Operator;
+use crate::store::Store;
 
 use toml::{self};
 
@@ -45,8 +45,8 @@ pub struct Space {
     /// middle one is made solid (see `FileOps::commit`).
     pub solid_after: usize,
     pub worktree: Option<PathBuf>,
-    /// Where this space's metadata lives. Injected; any opendal backend.
-    fs: Operator,
+    /// Where this space's metadata lives. Injected; any kind of place.
+    fs: Store,
 }
 
 pub type SpaceError = Box<dyn Error>;
@@ -67,13 +67,13 @@ pub const DEFAULT_SOLID_AFTER: usize = 100;
 
 impl Space {
     /// Open an existing space whose metadata lives in `filesystem` (any
-    /// opendal backend; see [`crate::store`]), with an optional local worktree.
-    pub fn open(filesystem: Operator, worktree: Option<PathBuf>) -> SpaceResult<Space> {
+    /// kind of place; see [`crate::store`]), with an optional local worktree.
+    pub fn open(filesystem: Store, worktree: Option<PathBuf>) -> SpaceResult<Space> {
         vlog!("space::open");
         if !Space::is_space(&filesystem)? {
             return Err("no duh space here (the store has no config)".into());
         }
-        let content = String::from_utf8(filesystem.read("config")?.to_bytes().to_vec())?;
+        let content = String::from_utf8(filesystem.get("config")?.ok_or("the space has no config")?)?;
         let config = content.parse::<toml::Table>()?;
 
         let user_config = config
@@ -178,7 +178,7 @@ impl Space {
     }
 
     /// The store this space's metadata lives in.
-    pub fn store(&self) -> &Operator {
+    pub fn store(&self) -> &Store {
         &self.fs
     }
 
@@ -267,13 +267,13 @@ impl Space {
     }
 
     /// Whether `store` holds a space (has a config).
-    pub fn is_space(store: &Operator) -> SpaceResult<bool> {
-        Ok(store.exists("config")?)
+    pub fn is_space(store: &Store) -> SpaceResult<bool> {
+        store.has("config")
     }
 
-    /// Create a new space in `filesystem` (any opendal backend), with an
+    /// Create a new space in `filesystem` (any kind of place), with an
     /// optional local worktree (`None` for a bare space).
-    pub fn init(filesystem: Operator, worktree: Option<PathBuf>) -> SpaceResult<Space> {
+    pub fn init(filesystem: Store, worktree: Option<PathBuf>) -> SpaceResult<Space> {
         let now = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)?
             .as_secs();
@@ -338,7 +338,7 @@ impl Space {
 
     /// Whether this space's store holds the object.
     pub fn has_object(&self, hash: Hash) -> SpaceResult<bool> {
-        Ok(self.fs.exists(&Space::object_key(&hash))?)
+        self.fs.has(&Space::object_key(&hash))
     }
 
     /// The object's stored (msgpack) bytes, if present.
@@ -354,8 +354,8 @@ impl Space {
             return Err(format!("object bytes don't match hash {}", hash.to_string()).into());
         }
         let key = Space::object_key(&hash);
-        if !self.fs.exists(&key)? {
-            self.fs.write(&key, bytes)?;
+        if !self.fs.has(&key)? {
+            self.fs.set(&key, bytes)?;
         }
         Ok(())
     }
@@ -380,12 +380,9 @@ impl Space {
 
     /// Every solid copy in this space, as (content hash, Solid object).
     pub fn list_solids(&self) -> SpaceResult<Vec<(Hash, Hash)>> {
-        if !self.fs.exists("solid/")? {
-            return Ok(Vec::new());
-        }
         let mut out = Vec::new();
-        for entry in self.fs.list("solid/")? {
-            if !entry.metadata().is_file() {
+        for entry in self.fs.list("solid/", false)? {
+            if entry.is_dir() {
                 continue;
             }
             let content = Hash::from_string(entry.name().to_string())?;
@@ -398,11 +395,7 @@ impl Space {
 
     /// Read a metadata entry; `None` if it doesn't exist.
     pub(crate) fn read_in_space(&self, path: &str) -> SpaceResult<Option<Vec<u8>>> {
-        match self.fs.read(path) {
-            Ok(buf) => Ok(Some(buf.to_vec())),
-            Err(e) if e.kind() == opendal::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(Box::new(e)),
-        }
+        self.fs.get(path)
     }
 
     pub fn get_object(&self, r: Hash) -> SpaceResult<Option<Object>> {
@@ -429,7 +422,7 @@ impl Space {
     }
 
     pub fn write_to_space(&self, path: &str, content: &[u8]) -> SpaceResult<()> {
-        self.fs.write(path, Vec::from(content))?;
+        self.fs.set(path, Vec::from(content))?;
         Ok(())
     }
 
@@ -456,11 +449,11 @@ impl Space {
 
     pub fn get_ref(&self, name: String) -> SpaceResult<ObjectReference> {
         let ref_path = &self.get_path_in_space_str(format!("refs/{}", name).as_str());
-        let mut val = String::new();
-        self.fs
-            .reader(ref_path)?
-            .into_std_read(0..)?
-            .read_to_string(&mut val)?;
+        let bytes = self
+            .fs
+            .get(ref_path)?
+            .ok_or_else(|| format!("no draft or label named '{}'", name))?;
+        let val = String::from_utf8(bytes)?;
         vlog!("space::get_ref: name='{}' content='{}'", name, val.trim());
 
         // Treat an empty ref file as "no parent" (map to zero hash) to make the
@@ -545,15 +538,9 @@ impl Space {
             let want = prefix.get(start..end.min(prefix.len())).unwrap_or("");
             let mut next = Vec::new();
             for (dir, so_far) in dirs {
-                let Ok(entries) = self.fs.list(&dir) else { continue };
+                let Ok(entries) = self.fs.list(&dir, false) else { continue };
                 for entry in entries {
-                    // opendal lists a directory as one of its own entries;
-                    // counting it would find objects/abc/abc/… twice when a
-                    // hash repeats a segment (e.g. cd8cd8…).
-                    if entry.path() == dir {
-                        continue;
-                    }
-                    let name = entry.name().trim_end_matches('/').to_string();
+                    let name = entry.name().to_string();
                     if name.len() == end - start && name.starts_with(want) {
                         next.push((format!("{}{}/", dir, name), format!("{}{}", so_far, name)));
                     }
@@ -709,14 +696,11 @@ impl Space {
         if !path.ends_with('/') {
             path.push('/');
         }
-        if !self.fs.exists(&path)? {
-            return Ok(Vec::new());
-        }
         let mut names: Vec<String> = self
             .fs
-            .list(&path)?
+            .list(&path, false)?
             .into_iter()
-            .filter(|e| e.metadata().is_file())
+            .filter(|e| !e.is_dir())
             .map(|e| e.name().to_string())
             .collect();
         names.sort();
@@ -855,14 +839,7 @@ impl Space {
 
         let store = crate::store::from_url(url_s, &options)?;
         if create && !Space::is_space(&store)? {
-            let empty = match store.list("/") {
-                // A local folder's `.tmp/` is duh's own scratch space for
-                // writing files whole, made when the place is opened.
-                Ok(entries) => entries.iter().all(|e| matches!(e.path(), "/" | "" | ".tmp/")),
-                Err(e) if e.kind() == opendal::ErrorKind::NotFound => true,
-                Err(e) => return Err(Box::new(e)),
-            };
-            if !empty {
+            if !store.list("", false)?.is_empty() {
                 return Err(format!("remote '{}' ({}) holds files but no duh space", name, url_s).into());
             }
             return Space::init(store, None);
@@ -908,7 +885,7 @@ impl Space {
 
     /// Add a new remote with the given name and URL.
     /// Add a remote with backend options (credentials, region, …) stored in
-    /// plain text under `[remote.<name>.config]` and handed to opendal.
+    /// plain text under `[remote.<name>.config]` and handed to its backend.
     pub fn add_remote_with_options(
         &self,
         name: &str,

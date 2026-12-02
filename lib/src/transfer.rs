@@ -2,7 +2,7 @@
 //!
 //! Spaces mediate every transfer: the source reads an object's stored bytes
 //! from its store and the destination writes them to its own, verifying the
-//! hash. The two stores can be any opendal backends — copying from a local
+//! hash. The two stores can be any kinds of place — copying from a local
 //! space to one on S3 is the same call as copying between two directories.
 
 use crate::{
@@ -200,8 +200,7 @@ mod tests {
     }
 
     fn memory_store() -> store::Store {
-        store::from_operator(opendal::Operator::new(opendal::services::Memory::default()).unwrap().finish())
-            .unwrap()
+        store::memory()
     }
 
     /// The scenario spaces exist for: two spaces on different backends (a
