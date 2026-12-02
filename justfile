@@ -1,6 +1,12 @@
-# Build the release binary through the flake (deps come from cli/Cargo.lock via Nix).
+# Build the release binary through the flake, one derivation per crate
+# (cli/Cargo.nix, made from cli/Cargo.lock).
 build:
     nix build .#duh
+
+# A quick build of the same binary for working on duh: the release build's
+# crates, but no LTO, so rebuilding after an edit takes seconds. Don't ship it.
+build-dev:
+    nix build .#duhDev -o result-dev
 
 # Creates 4 large single-character files in outdir: a.txt b.txt c.txt d.txt
 generate-test-files outdir size="200000":

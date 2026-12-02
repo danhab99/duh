@@ -29,7 +29,15 @@ nix develop            # Rust, rust-analyzer, just
 nix develop .#studio   # also Flutter and the bridge code generator
 ```
 
-Every dependency comes from Nix, in the shells too. `cargo` there runs
+Every dependency comes from Nix, and Nix builds them itself: neither
+cargo nor pub runs in any build. Each crate is its own derivation (built by
+nixpkgs' `buildRustCrate`, which calls `rustc` directly), so a change
+rebuilds only the crates it touches, and a crate the CLI and Studio need
+built the same way is built once for both. The crate graph is each crate
+folder's `Cargo.nix`, made from its `Cargo.lock`. Dart packages are one
+derivation each too, and Nix writes the package config Flutter reads.
+
+The shells take their dependencies from Nix as well. `cargo` there runs
 offline and takes every crate from a folder Nix fetched from the
 `Cargo.lock` files. Entering `.#studio` puts Nix's list of Studio's Dart
 packages in `studio/.dart_tool`, so Flutter uses those and doesn't run
@@ -56,8 +64,10 @@ pub.dev, and you run it on purpose, outside the dev shells:
 
 - **A crate:** edit the `Cargo.toml`, then re-lock that crate's folder
   with `nix shell nixpkgs#cargo -c cargo update -p <crate>` (or
-  `cargo generate-lockfile`). Commit the `Cargo.lock`. A crate used by
-  `lib` is locked in `lib/`, `cli/` and `studio/native/`.
+  `cargo generate-lockfile`). Then run `just nix-crates` to remake the
+  `Cargo.nix` files from the lock files. Commit both. A crate used by
+  `lib` is locked in `lib/`, `cli/` and `studio/native/`. `nix flake
+  check` fails if a `Cargo.nix` doesn't match its `Cargo.lock`.
 - **A Dart package:** edit `studio/pubspec.yaml`, re-lock it with
   `nix shell nixpkgs#flutter -c flutter pub get` in `studio/`, then
   `just studio-lock` to remake `pubspec.lock.json`, the copy Nix reads.
@@ -74,7 +84,8 @@ cli/              the command line: parse, call lib::ops, print
 studio/           duh Studio (Flutter)
 studio/native/    the Rust bridge Studio loads (flutter_rust_bridge)
 studio/windows/   the Windows window code, and the one-file launcher
-nix/              how Nix builds the Windows app on Linux
+nix/              how Nix builds crates, checks the runtime ban, and
+                  builds the Windows app on Linux
 docs/             the documentation
 demo.sh           the standard (below)
 ```

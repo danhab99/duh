@@ -255,8 +255,11 @@ Found along the way, fixed as part of the move:
 - **Layout**: `studio/` holds the Flutter app; `studio/native/` holds the
   bridge crate (`crate-type = ["cdylib"]`, depends on `../../lib`, with its own
   `Cargo.lock` like `cli/`).
-- **Rust side**: built by `rustPlatform.buildRustPackage` with `cargoLock`,
-  exactly like the CLI: every crate fetched by Nix, no vendoring, no cargokit.
+- **Rust side**: built like the CLI, one derivation per crate from
+  `studio/native/Cargo.nix` (nixpkgs' `buildRustCrate`; cargo doesn't run),
+  no cargokit. Its crates unwind and use default flags, so the ones it shares
+  with lib's tests are the same store paths; the library itself gets thin
+  LTO and is stripped.
 - **Dev shells**: the same crates and Dart packages, from Nix. `CARGO_HOME`
   points cargo, offline, at a folder of every crate in every `Cargo.lock`;
   `.#studio` installs Nix's `.dart_tool` package list, and Flutter runs with

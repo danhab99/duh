@@ -1,7 +1,8 @@
-# What the command line's dependency tree may contain. Every Nix build of
-# the CLI runs `cargo deny check bans` against this file and fails on a
-# violation. Its tree includes `lib`, so lib must obey this too; duh Studio's
-# bridge, a separate leaf on top of lib, is not checked.
+# What the command line's dependency tree may contain. Nix reads this file
+# and checks the CLI's crate graph for every platform below (nix/bans.nix);
+# every build of the CLI fails on a violation. Its tree includes `lib`, so
+# lib must obey this too; duh Studio's bridge, a separate leaf on top of
+# lib, is not checked. (cargo deny check bans reads it the same way.)
 
 [graph]
 # The platforms the CLI is built for (see flake.nix). Dependencies other
