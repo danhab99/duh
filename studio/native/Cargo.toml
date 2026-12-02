@@ -26,9 +26,3 @@ unimplemented = "deny"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
-
-# reqsign-google 3.0.4 with its tokio timer made optional (the timeout on
-# executable-sourced Google credentials), so GCS needs no runtime. A local
-# ref for now.
-[patch.crates-io]
-reqsign-google = { git = "https://github.com/danhab99/reqsign", rev = "0566924924f6806016350fdca272b6b500c5cb0b" }

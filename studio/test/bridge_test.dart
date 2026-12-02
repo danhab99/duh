@@ -11,7 +11,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final lib = Platform.environment['DUH_STUDIO_NATIVE'] ??
-    'native/target/debug/libduh_studio_native.so';
+    '../target/debug/libduh_studio_native.so';
 
 void main() {
   final built = File(lib).existsSync();

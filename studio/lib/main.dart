@@ -34,11 +34,12 @@ Future<void> main(List<String> args) async {
 }
 
 /// duh's engine: in the app bundle's `lib/` (as built by Nix or `flutter
-/// build`), else the bridge crate's own build output while developing.
+/// build`), else cargo's build output while developing (the workspace's
+/// `target/`, at the repository root).
 ExternalLibrary _engineLibrary() {
   final name = Platform.isWindows ? 'duh_studio_native.dll' : 'libduh_studio_native.so';
   final exeDir = File(Platform.resolvedExecutable).parent.path;
-  for (final path in ['$exeDir/$name', '$exeDir/lib/$name', 'native/target/release/$name', 'native/target/debug/$name']) {
+  for (final path in ['$exeDir/$name', '$exeDir/lib/$name', '../target/release/$name', '../target/debug/$name']) {
     if (File(path).existsSync()) return ExternalLibrary.open(path);
   }
   return ExternalLibrary.open(name);

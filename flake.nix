@@ -38,15 +38,24 @@
         # it's present, rustc writes paths into it into every binary's panic
         # messages, and the whole toolchain (1.6 GB) lands in the closure.
         buildToolchain = pkgs.rust-bin.nightly.latest.minimal;
+        # The same nightly with Windows' standard library: the CLI and duh
+        # Studio for Windows both use it, so they share every crate build.
+        windowsToolchain = pkgs.rust-bin.nightly.latest.minimal.override {
+          targets = [ "x86_64-pc-windows-gnu" ];
+        };
 
         crates = import ./nix/crates.nix { inherit (pkgs) lib; };
+        # The workspace's members (Cargo.toml); their features are unified
+        # in every build from Cargo.nix, as cargo does for a workspace.
+        unifyMembers = [ "duh" "duh_studio_native" "lib" ];
         # The command line, crate by crate. Every crate gets the release
         # profile's code generation; the binary itself is linked with fat LTO
         # across all of them, and stripped.
         cliCrates = cratePkgs: toolchain: cliCratesWith cratePkgs toolchain [ "-C lto=fat" "-C strip=symbols" ];
         cliCratesWith = cratePkgs: toolchain: binaryOpts: crates {
           pkgs = cratePkgs;
-          cargoNix = ./cli/Cargo.nix;
+          cargoNix = ./Cargo.nix;
+          inherit unifyMembers;
           inherit toolchain;
           rustcOpts = [ "-C panic=abort" ];
           crateOverrides.duh = attrs: {
@@ -59,32 +68,34 @@
         # without LTO and compiled in parallel. Rebuilding after an edit to
         # lib takes seconds instead of minutes; don't ship it.
         duhDev = pkgs.runCommand "duh-dev-${version}" {
-          binary = (cliCratesWith pkgs buildToolchain [ "-C codegen-units=16" ]).rootCrate.build;
+          binary = (cliCratesWith pkgs buildToolchain [ "-C codegen-units=16" ]).workspaceMembers.duh.build;
           meta.mainProgram = "duh";
         } ''
           mkdir -p $out/bin
           cp "$binary"/bin/* $out/bin/
         '';
-        # duh Studio's bridge to lib, crate by crate. The bridge catches Rust
-        # panics and reports them to Dart, so unlike the CLI it unwinds; its
-        # crates use default flags, the same crates lib's tests use. The
-        # library itself gets thin LTO across them, and is stripped.
+        # duh Studio's bridge to lib, crate by crate. duh reports errors
+        # instead of panicking (checks.panicFree), so like the CLI it's built
+        # with panic=abort, and every crate it shares with the CLI is the
+        # same build. The library itself gets thin LTO, and is stripped.
         studioCrates = cratePkgs: toolchain: crates {
           pkgs = cratePkgs;
-          cargoNix = ./studio/native/Cargo.nix;
+          cargoNix = ./Cargo.nix;
+          inherit unifyMembers;
           inherit toolchain;
+          rustcOpts = [ "-C panic=abort" ];
           crateOverrides.duh_studio_native = attrs: {
             # Only the shared library Dart loads; with an rlib beside it,
             # rustc can't run LTO.
             type = [ "cdylib" ];
-            extraRustcOpts = (attrs.extraRustcOpts or [ ]) ++ [ "-C lto=thin" "-C strip=symbols" ];
+            extraRustcOpts = attrs.extraRustcOpts ++ [ "-C lto=thin" "-C strip=symbols" ];
           };
         };
         # The library, under the name the app loads (buildRustCrate adds a
         # hash to the file name).
         studioNative = pkgs.runCommand "duh-studio-native-${version}" { } ''
           mkdir -p $out/lib
-          cp ${(studioCrates pkgs buildToolchain).rootCrate.build.lib}/lib/libduh_studio_native-*.so \
+          cp ${(studioCrates pkgs buildToolchain).workspaceMembers.duh_studio_native.build.lib}/lib/libduh_studio_native-*.so \
             $out/lib/libduh_studio_native.so
         '';
 
@@ -93,25 +104,40 @@
         cliBans = import ./nix/bans.nix {
           inherit pkgs;
           denyToml = ./deny.toml;
-          cratesFor = cratePkgs: crates { pkgs = cratePkgs; cargoNix = ./cli/Cargo.nix; };
+          cliFor = cratePkgs: (crates {
+            pkgs = cratePkgs;
+            cargoNix = ./Cargo.nix;
+            inherit unifyMembers;
+          }).workspaceMembers.duh.build;
         };
 
-        # lib's and the command line's tests, each built with its test
-        # harness and run. Tests unwind (as with cargo's test profile), so
-        # these crates are built with default flags, the same for both.
-        testsOf = cargoNix: (crates {
-          inherit pkgs cargoNix;
+        # Each member's tests, built with its test harness and run. They use
+        # the same panic=abort crates as the programs (nightly's
+        # panic-abort-tests runs each test in its own process), so testing
+        # builds nothing but the test binaries.
+        testsOf = member: (crates {
+          inherit pkgs;
+          cargoNix = ./Cargo.nix;
+          inherit unifyMembers;
           toolchain = buildToolchain;
-        }).rootCrate.build.override { runTests = true; };
+          rustcOpts = [ "-C panic=abort" ];
+          # Only on the test binary; the member's ordinary build stays the
+          # one the programs use.
+          crateOverrides.${member} = attrs: pkgs.lib.optionalAttrs (attrs.buildTests or false) {
+            extraRustcOpts = attrs.extraRustcOpts ++ [ "-Z panic-abort-tests" ];
+          };
+        }).workspaceMembers.${member}.build.override { runTests = true; };
         # lib's documentation examples, compiled against the built lib as
         # `cargo test` would: rustdoc --test, with lib and its dependencies.
         libDoctests =
           let
             built = (crates {
               inherit pkgs;
-              cargoNix = ./lib/Cargo.nix;
+              cargoNix = ./Cargo.nix;
+              inherit unifyMembers;
               toolchain = buildToolchain;
-            }).rootCrate.build;
+              rustcOpts = [ "-C panic=abort" ];
+            }).workspaceMembers.lib.build;
           in
           pkgs.runCommand "duh-lib-doctests" {
             nativeBuildInputs = [ buildToolchain pkgs.stdenv.cc ];
@@ -128,18 +154,24 @@
               done
             done
             rustdoc --test ${./lib}/src/lib.rs --crate-name lib --edition 2024 \
+              -C panic=abort -Z unstable-options -Z panic-abort-tests \
               -L dependency=deps "''${externs[@]}" | tee $out
           '';
         duhTests = pkgs.linkFarm "duh-tests" {
-          lib = testsOf ./lib/Cargo.nix;
-          cli = testsOf ./cli/Cargo.nix;
-          studio-native = testsOf ./studio/native/Cargo.nix;
+          lib = testsOf "lib";
+          cli = testsOf "duh";
+          studio-native = testsOf "duh_studio_native";
           lib-doctests = libDoctests;
         };
 
         versions = import ./nix/versions.nix {
           inherit pkgs crates version;
-          cargoDirs = [ ./cli ./lib ./studio/native ./studio/windows/launcher ];
+          members = [
+            { dir = ./lib; cargoNix = ./Cargo.nix; crate = "lib"; }
+            { dir = ./cli; cargoNix = ./Cargo.nix; crate = "duh"; }
+            { dir = ./studio/native; cargoNix = ./Cargo.nix; crate = "duh_studio_native"; }
+            { dir = ./studio/windows/launcher; cargoNix = ./studio/windows/launcher/Cargo.nix; crate = "duh-studio-launcher"; }
+          ];
           pubspec = ./studio/pubspec.yaml;
         };
 
@@ -151,6 +183,9 @@
           inherit pkgs crates;
           toolchain = buildToolchain;
           clippy = clippyToolchain;
+          cargoNix = ./Cargo.nix;
+          inherit unifyMembers;
+          rustcOpts = [ "-C panic=abort" ];
           members = [
             { dir = ./lib; crate = "lib"; }
             { dir = ./cli; crate = "duh"; }
@@ -160,7 +195,7 @@
 
         cratesInSync = import ./nix/crates-in-sync.nix {
           inherit pkgs crates;
-          dirs = [ ./cli ./lib ./studio/native ./studio/windows/launcher ];
+          dirs = [ ./. ./studio/windows/launcher ];
         };
 
         # The CLI as a package: the binary, from the crate graph, once lib's
@@ -168,7 +203,7 @@
         # once and shared by every platform's package; nothing of them ends
         # up in it).
         mkDuh = cratePkgs: toolchain: extra: pkgs.runCommand "duh-${version}" ({
-          binary = (cliCrates cratePkgs toolchain).rootCrate.build;
+          binary = (cliCrates cratePkgs toolchain).workspaceMembers.duh.build;
           checks = [ cliBans duhTests cratesInSync versions panicFree ];
           meta = with pkgs.lib; {
             description = "deduplicative update helper";
@@ -199,10 +234,10 @@
         };
 
         # Release builds of the CLI that run anywhere, not only under Nix:
-        # fully static for Linux (musl), and cross-compiled for Windows, with
-        # nixpkgs' Rust for those targets.
+        # fully static for Linux (musl), with nixpkgs' Rust for musl, and
+        # cross-compiled for Windows with the same nightly as everything else.
         duhStatic = mkDuh pkgs.pkgsStatic null { };
-        duhWindows = mkDuh pkgs.pkgsCross.mingwW64 null { };
+        duhWindows = mkDuh pkgs.pkgsCross.mingwW64 windowsToolchain { };
 
         # The git repos every Rust build of duh depends on (see
         # lib/Cargo.toml): the opendal and reqsign forks, and plainwire. One
@@ -216,9 +251,7 @@
         # Every crate any of duh's lockfiles names, fetched by Nix from the
         # checksums in those lockfiles, in one folder.
         lockFiles = [
-          ./cli/Cargo.lock
-          ./lib/Cargo.lock
-          ./studio/native/Cargo.lock
+          ./Cargo.lock
           ./studio/windows/launcher/Cargo.lock
         ];
         cargoVendor = pkgs.symlinkJoin {
@@ -424,6 +457,7 @@
         # duh Studio for Windows, as one .exe, built here (see the file).
         studioWindows = import ./nix/studio-windows.nix {
           inherit pkgs version studioSrc crates studioCrates;
+          toolchain = windowsToolchain;
         };
 
         # Everything a release ships, in one folder. CI builds this and

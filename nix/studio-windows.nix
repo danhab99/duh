@@ -13,7 +13,7 @@
 #   4. duh's engine, cross-compiled from Rust as a DLL.
 #
 # The launcher then packs the whole folder into one .exe.
-{ pkgs, version, studioSrc, crates, studioCrates }:
+{ pkgs, version, studioSrc, crates, studioCrates, toolchain }:
 let
   inherit (pkgs) lib;
   flutter = pkgs.flutter;
@@ -21,9 +21,6 @@ let
   win = pkgs.pkgsCross.mingwW64;
   # The bridge needs a newer Rust than nixpkgs' own, so cross builds use the
   # pinned nightly (as the Linux build does) with Windows' standard library.
-  toolchain = pkgs.rust-bin.nightly.latest.minimal.override {
-    targets = [ "x86_64-pc-windows-gnu" ];
-  };
 
   # Flutter's Windows engine, matching the Flutter that builds the Dart code.
   # The .exe's version resource, from duh's version.
@@ -136,7 +133,7 @@ let
   # 4. duh's engine as a DLL.
   native = pkgs.runCommand "duh-studio-native-windows-${version}" { } ''
     mkdir -p $out/bin
-    cp ${(studioCrates win toolchain).rootCrate.build.lib}/lib/duh_studio_native-*.dll \
+    cp ${(studioCrates win toolchain).workspaceMembers.duh_studio_native.build.lib}/lib/duh_studio_native-*.dll \
       $out/bin/duh_studio_native.dll
   '';
 

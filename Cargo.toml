@@ -1,0 +1,22 @@
+# One workspace, one Cargo.lock: the command line and duh Studio's bridge
+# build against exactly the same version of every crate, and Nix builds each
+# crate once for both (Cargo.nix, see nix/crates.nix). The Windows launcher
+# is its own program with no dependencies, built only by Nix; it stays out.
+[workspace]
+resolver = "2"
+members = ["lib", "cli", "studio/native"]
+exclude = ["studio/windows/launcher"]
+
+# For cargo in the dev shell. Nix's builds set their own flags (flake.nix).
+[profile.release]
+opt-level = 'z'     # Optimize for size
+lto = true          # Enable link-time optimization
+codegen-units = 1   # Reduce number of codegen units to increase optimizations
+panic = 'abort'     # Abort on panic
+strip = true
+
+# reqsign-google 3.0.4 with its tokio timer made optional (the timeout on
+# executable-sourced Google credentials), so GCS needs no runtime: a fork on
+# GitHub (danhab99/reqsign, branch plainwire/no-runtime-google-3.0.4).
+[patch.crates-io]
+reqsign-google = { git = "https://github.com/danhab99/reqsign", rev = "0566924924f6806016350fdca272b6b500c5cb0b" }

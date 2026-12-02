@@ -42,7 +42,7 @@ tag-release:
 # Remake each Cargo.nix (the crate graph Nix builds from, one derivation
 # per crate) from its Cargo.lock. Run after changing a lockfile; commit both.
 nix-crates:
-    nix develop --command bash -c 'for d in cli lib studio/native studio/windows/launcher; do (cd $d && crate2nix generate -f Cargo.toml -o Cargo.nix); done'
+    nix develop --command bash -c 'for d in . studio/windows/launcher; do (cd $d && crate2nix generate -f Cargo.toml -o Cargo.nix); done'
 
 # Launch duh Studio, the desktop app (built by Nix).
 studio:

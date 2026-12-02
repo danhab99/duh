@@ -2,23 +2,23 @@
 # each Cargo.toml and the Cargo.nix made from it (which is what the builds
 # compile in as CARGO_PKG_VERSION), and studio/pubspec.yaml (before any
 # "+build" part). Read by Nix; nothing runs.
-{ pkgs, crates, version, cargoDirs, pubspec }:
+{ pkgs, crates, version, members, pubspec }:
 
 let
   inherit (pkgs) lib;
   rel = path: lib.removePrefix "${toString ../.}/" (toString path);
 
   fromCargoToml = dir: (builtins.fromTOML (builtins.readFile (dir + "/Cargo.toml"))).package.version;
-  fromCargoNix = dir: (crates { inherit pkgs; cargoNix = dir + "/Cargo.nix"; }).rootCrate.build.crateVersion;
+  fromCargoNix = m: (crates { inherit pkgs; inherit (m) cargoNix; }).workspaceMembers.${m.crate}.build.crateVersion;
   pubspecVersion =
     let m = builtins.match "(.*\n)?version: *([^+\n ]*).*" (builtins.readFile pubspec);
     in if m == null then "(none)" else builtins.elemAt m 1;
 
   stated =
-    lib.concatMap (dir: [
-      { file = "${rel dir}/Cargo.toml"; v = fromCargoToml dir; }
-      { file = "${rel dir}/Cargo.nix"; v = fromCargoNix dir; }
-    ]) cargoDirs
+    lib.concatMap (m: [
+      { file = "${rel m.dir}/Cargo.toml"; v = fromCargoToml m.dir; }
+      { file = "${rel m.cargoNix} (${m.crate})"; v = fromCargoNix m; }
+    ]) members
     ++ [ { file = rel pubspec; v = pubspecVersion; } ];
   wrong = builtins.filter (s: s.v != version) stated;
 in

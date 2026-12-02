@@ -3,9 +3,9 @@
 # unreachable!, todo! and unimplemented! ([lints.clippy]); this compiles
 # each of duh's own crates with clippy under its own [lints] table and fails
 # on any of them. Tests are allowed to panic: that's how they fail. The
-# crates they depend on are the ordinary builds; only these three are
-# compiled again, with clippy.
-{ pkgs, crates, toolchain, clippy, members }:
+# crates they depend on are the ordinary builds (same flags, so the same
+# store paths); only these three are compiled again, with clippy.
+{ pkgs, crates, toolchain, clippy, cargoNix, unifyMembers, rustcOpts, members }:
 
 let
   inherit (pkgs) lib;
@@ -23,12 +23,11 @@ let
   };
   check = { dir, crate }:
     (crates {
-      inherit pkgs toolchain;
-      cargoNix = dir + "/Cargo.nix";
+      inherit pkgs toolchain cargoNix unifyMembers rustcOpts;
       compilers.${crate} = clippyAsRustc;
       crateOverrides.${crate} = _: {
         lints = (builtins.fromTOML (builtins.readFile (dir + "/Cargo.toml"))).lints;
       };
-    }).rootCrate.build;
+    }).workspaceMembers.${crate}.build;
 in
 pkgs.linkFarm "duh-panic-free" (map (m: { name = m.crate; path = check m; }) members)

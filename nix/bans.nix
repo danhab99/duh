@@ -3,7 +3,7 @@
 # crates that would be built into the binary (build scripts and proc macros
 # run only during the build, so they don't count) must not include a banned
 # one.
-{ pkgs, denyToml, cratesFor }:
+{ pkgs, denyToml, cliFor }:
 
 let
   inherit (pkgs) lib;
@@ -30,7 +30,7 @@ let
 
   violations = lib.concatMap (target:
     let
-      root = (cratesFor (pkgsFor target)).rootCrate.build;
+      root = cliFor (pkgsFor target);
       found = lib.unique (builtins.filter (n: builtins.elem n banned)
         (map (d: d.crateName) root.completeDeps));
     in
