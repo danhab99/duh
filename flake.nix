@@ -37,6 +37,21 @@
           rustc = buildToolchain;
         };
 
+        crates = import ./nix/crates.nix { inherit (pkgs) lib; };
+        # The command line, crate by crate. Every crate gets the release
+        # profile's code generation; the binary itself is linked with fat LTO
+        # across all of them, and stripped.
+        cliCrates = cratePkgs: toolchain: crates {
+          pkgs = cratePkgs;
+          cargoNix = ./cli/Cargo.nix;
+          inherit toolchain;
+          rustcOpts = [ "-C panic=abort" ];
+          crateOverrides.duh = attrs: {
+            extraRustcOpts = attrs.extraRustcOpts ++ [ "-C lto=fat" "-C strip=symbols" ];
+          };
+        };
+        duhByCrate = (cliCrates pkgs buildToolchain).rootCrate.build;
+
         cliToml = builtins.fromTOML (builtins.readFile ./cli/Cargo.toml);
 
         # The git repos every Rust build of duh depends on (see
@@ -383,6 +398,7 @@
       in
       {
         packages = {
+          inherit duhByCrate;
           inherit duh studio screens;
           default = duh;
         } // pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
