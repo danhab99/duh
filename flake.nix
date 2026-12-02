@@ -400,13 +400,14 @@
         };
 
         # Everything a release ships, in one folder. CI builds this and
-        # uploads its files as they are; it does no other work.
-        ci = pkgs.runCommand "duh-release" { } ''
-          mkdir $out
-          cp ${studioAppImage} $out/duh-studio-x86_64-linux.AppImage
-          cp ${studioWindows.exe} $out/duh-studio-x86_64-windows.exe
-          cp ${duhWindows}/bin/duh.exe $out/duh-x86_64-windows.exe
-        '';
+        # uploads its files as they are; it does no other work. The files are
+        # links to the builds themselves, not copies: uploading reads through
+        # them, and the store doesn't hold every release file twice.
+        ci = pkgs.linkFarm "duh-release" {
+          "duh-studio-x86_64-linux.AppImage" = studioAppImage;
+          "duh-studio-x86_64-windows.exe" = studioWindows.exe;
+          "duh-x86_64-windows.exe" = "${duhWindows}/bin/duh.exe";
+        };
 
         # demo.sh sets the standard: it must pass against the Nix-built binary.
         demo = pkgs.runCommand "duh-demo" {
