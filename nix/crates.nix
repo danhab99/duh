@@ -49,10 +49,47 @@ pkgs.callPackage cargoNix {
           cargo = toolchain;
         }
       );
+      # The compiler, named outright: buildRustCrate's own default for a
+      # cross target is the compiler that runs *on* that target, which it
+      # only reads a path from, but Nix then builds it (and an LLVM) anyway.
+      rust = if toolchain != null then toolchain else cratePkgs.buildPackages.rustc;
+      # A dependency is only ever linked as a Rust library, so of the kinds
+      # a crate asks to be built as, only those are built: a crate that also
+      # offers itself as a C library (cdylib, staticlib) for other languages
+      # doesn't get that built and linked for nothing. A crate's own build
+      # can still ask for more through crateOverrides.
+      linkable = t: builtins.elem t [ "lib" "rlib" "proc-macro" ];
+      onlyLinkable = types:
+        if builtins.any linkable types then builtins.filter linkable types else types;
+      # On Windows (MinGW) Rust's std links pthreads; buildRustPackage adds
+      # it for every build, buildRustCrate doesn't.
+      mingwInputs = lib.optionals cratePkgs.stdenv.hostPlatform.isMinGW [ cratePkgs.windows.pthreads ];
+      # A build script may point the linker at a folder in the crate's own
+      # source (`cargo:rustc-link-search=native=<source>/lib`, as winapi's
+      # import libraries do). buildRustCrate passes that path on to the
+      # crates that link it, but the source is gone by then; keep each such
+      # folder in the crate's output and point the flag there instead.
+      keepNativeLibs = ''
+        if [ -f "$lib/lib/link" ]; then
+          for dir in $(grep -o -- "-L native=$NIX_BUILD_TOP/[^ ]*" "$lib/lib/link" | sed 's/^-L native=//' | sort -u); do
+            [ -d "$dir" ] || continue
+            kept="$lib/lib/native/''${dir#"$NIX_BUILD_TOP"/}"
+            mkdir -p "$kept"
+            cp -r "$dir"/. "$kept"/
+            sed -i "s#-L native=$dir\( \|\$\)#-L native=$kept\1#g" "$lib/lib/link"
+          done
+        fi
+      '';
+      baseWithRust = args: base (args // {
+        inherit rust;
+        buildInputs = (args.buildInputs or [ ]) ++ mingwInputs;
+        postInstall = (args.postInstall or "") + keepNativeLibs;
+      }
+        // lib.optionalAttrs (args ? type) { type = onlyLinkable args.type; });
     in
-    if cratePkgs ? duhBuildSide then base else
+    if cratePkgs ? duhBuildSide then lib.makeOverridable baseWithRust else
     lib.makeOverridable (args:
-      base (args // {
+      baseWithRust (args // {
         extraRustcOpts = (args.extraRustcOpts or [ ]) ++ rustcOpts;
         features = (args.features or [ ]) ++ lib.optional (rustcOpts != [ ]) flagsFeature;
         # A crate's own build script and a proc macro run during the build
