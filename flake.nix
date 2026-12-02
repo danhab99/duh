@@ -58,15 +58,39 @@
 
         # Every crate any of duh's lockfiles names, fetched by Nix from the
         # checksums in those lockfiles, in one folder.
+        lockFiles = [
+          ./cli/Cargo.lock
+          ./lib/Cargo.lock
+          ./studio/native/Cargo.lock
+          ./studio/windows/launcher/Cargo.lock
+        ];
         cargoVendor = pkgs.symlinkJoin {
           name = "duh-cargo-vendor";
-          paths = map (lockFile: pkgs.rustPlatform.importCargoLock { inherit lockFile; }) [
-            ./cli/Cargo.lock
-            ./lib/Cargo.lock
-            ./studio/native/Cargo.lock
-            ./studio/windows/launcher/Cargo.lock
-          ];
+          paths = map (lockFile: pkgs.rustPlatform.importCargoLock {
+            inherit lockFile;
+            # Only the hashes for this lockfile's git crates: importCargoLock
+            # rejects the rest.
+            outputHashes = pkgs.lib.filterAttrs (key: _: builtins.any
+              (p: "${p.name}-${p.version}" == key)
+              (builtins.fromTOML (builtins.readFile lockFile)).package) gitDepHashes;
+          }) lockFiles;
         };
+        # The git repos the lockfiles take crates from ("git+URL?rev=R#R"),
+        # each pointed at the same folder: Nix fetched those crates too.
+        gitSources = pkgs.lib.unique (pkgs.lib.concatMap (lockFile:
+          map (p: builtins.head (pkgs.lib.splitString "#" p.source))
+            (builtins.filter (p: pkgs.lib.hasPrefix "git+" (p.source or ""))
+              (builtins.fromTOML (builtins.readFile lockFile)).package)) lockFiles);
+        gitSourceReplacements = pkgs.lib.concatMapStrings (source:
+          let
+            parts = pkgs.lib.splitString "?rev=" (pkgs.lib.removePrefix "git+" source);
+          in ''
+
+            [source."${source}"]
+            git = "${builtins.head parts}"
+            rev = "${builtins.elemAt parts 1}"
+            replace-with = "nix"
+          '') gitSources;
         # The dev shells' CARGO_HOME: cargo works offline and takes every
         # crate from Nix's folder above, so it never talks to crates.io.
         # Cargo resolves nothing here: a crate missing from the
@@ -80,6 +104,7 @@
 
           [source.nix]
           directory = "${cargoVendor}"
+          ${gitSourceReplacements}
         '';
 
         # Runs before every build of the command line: fails it if the CLI's
