@@ -281,7 +281,7 @@ made, and [docs/FORMAT.md](docs/FORMAT.md) for how spaces are stored.
 | `nix develop` | Rust toolchain, rust-analyzer, just |
 | `nix develop .#studio` | adds Flutter and the bridge code generator |
 | `just build` / `just check` | build, or run every test and the demo |
-| `just studio-test` | Studio's widget tests and the real-engine test |
+| `just studio-test` | Studio's tests in the Nix sandbox, including the real engine |
 | `just studio-screens` | render Studio's screens to `studio/test_screens/out/` |
 | `just studio-codegen` | regenerate the bridge after changing `studio/native/src/api` (slow) |
 

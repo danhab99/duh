@@ -29,18 +29,42 @@ nix develop            # Rust, rust-analyzer, just
 nix develop .#studio   # also Flutter and the bridge code generator
 ```
 
+Every dependency comes from Nix, in the shells too. `cargo` there runs
+offline and takes every crate from a folder Nix fetched from the
+`Cargo.lock` files. Entering `.#studio` puts Nix's list of Studio's Dart
+packages in `studio/.dart_tool`, so Flutter uses those and doesn't run
+pub. Pass Flutter `--no-pub` (the `just` recipes do).
+
 | Command | Does |
 |---|---|
 | `just build` | build the command line through Nix |
 | `just check` | everything CI runs: every test, `demo.sh`, the app starting on Linux and (under Wine) Windows |
 | `just demo` | run `demo.sh` against the Nix-built binary |
 | `just studio` | run duh Studio |
-| `just studio-test` | Studio's widget tests, and the real engine through the bridge |
+| `just studio-test` | Studio's tests in the Nix sandbox: the bridge crate's, the widget tests, and the real engine through the bridge |
 | `just studio-screens` | render Studio's screens to `studio/test_screens/out/` |
 | `just docs-screens` | render them with Nix into `docs/images/` |
 | `just studio-codegen` | regenerate the bridge after changing `studio/native/src/api` (slow) |
 
 `nix flake check` is the same as `just check`.
+
+## Changing dependencies
+
+Nix reads dependency versions from the lock files and never picks them.
+Picking versions (re-locking) is the one step that asks crates.io or
+pub.dev, and you run it on purpose, outside the dev shells:
+
+- **A crate:** edit the `Cargo.toml`, then re-lock that crate's folder
+  with `nix shell nixpkgs#cargo -c cargo update -p <crate>` (or
+  `cargo generate-lockfile`). Commit the `Cargo.lock`. A crate used by
+  `lib` is locked in `lib/`, `cli/` and `studio/native/`.
+- **A Dart package:** edit `studio/pubspec.yaml`, re-lock it with
+  `nix shell nixpkgs#flutter -c flutter pub get` in `studio/`, then
+  `just studio-lock` to remake `pubspec.lock.json`, the copy Nix reads.
+  Commit both. `nix flake check` fails if they don't match.
+
+After either step, Nix fetches the new versions the next time you build
+or enter a shell.
 
 ## How the code is laid out
 

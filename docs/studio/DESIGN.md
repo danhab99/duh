@@ -257,6 +257,10 @@ Found along the way, fixed as part of the move:
   `Cargo.lock` like `cli/`).
 - **Rust side**: built by `rustPlatform.buildRustPackage` with `cargoLock`,
   exactly like the CLI: every crate fetched by Nix, no vendoring, no cargokit.
+- **Dev shells**: the same crates and Dart packages, from Nix. `CARGO_HOME`
+  points cargo, offline, at a folder of every crate in every `Cargo.lock`;
+  `.#studio` installs Nix's `.dart_tool` package list, and Flutter runs with
+  `--no-pub`. The codegen's `cargo-expand` comes from Nix too.
 - **Generated bindings are committed** (`studio/lib/src/rust/`,
   `studio/native/src/frb_generated.rs`), so the Nix build never runs codegen.
   Regenerating is a dev-shell step (`just studio-codegen`) using nixpkgs'
