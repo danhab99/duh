@@ -44,6 +44,15 @@ tag-release:
 nix-crates:
     nix develop --command bash -c 'for d in . studio/windows/launcher; do (cd $d && crate2nix generate -f Cargo.toml -o Cargo.nix); done'
 
+# Put Flutter's platform code (made by Nix, not committed) into studio/,
+# for running the app with Flutter while developing. It's git-ignored;
+# run again after a Flutter update.
+studio-scaffold:
+    s=$(nix build --no-link --print-out-paths .#studioScaffold) && \
+      rm -rf studio/linux studio/windows/runner studio/windows/flutter && \
+      cp -r "$s/linux" studio/ && cp -r "$s/windows/." studio/windows/ && \
+      chmod -R u+w studio/linux studio/windows
+
 # Launch duh Studio, the desktop app (built by Nix).
 studio:
     nix run .#studio

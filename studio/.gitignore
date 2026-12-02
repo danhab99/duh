@@ -46,3 +46,13 @@ app.*.map.json
 
 # Rust
 /native/target/
+
+# Flutter's platform code (`flutter create`'s runners, and the plugin
+# registrants it writes) isn't duh's; Nix makes it at build time
+# (nix/studio-scaffold.nix). `just studio-scaffold` puts a copy here for
+# running the app with Flutter while developing.
+/linux/
+/windows/runner/
+/windows/flutter/
+/windows/CMakeLists.txt
+/.metadata

@@ -13,7 +13,7 @@
 #   4. duh's engine, cross-compiled from Rust as a DLL.
 #
 # The launcher then packs the whole folder into one .exe.
-{ pkgs, version, studioSrc, crates, studioCrates, toolchain }:
+{ pkgs, version, studioSrc, studioScaffold, crates, studioCrates, toolchain }:
 let
   inherit (pkgs) lib;
   flutter = pkgs.flutter;
@@ -51,9 +51,16 @@ let
     inherit version;
     src = studioSrc;
     pubspecLock = lib.importJSON ../studio/pubspec.lock.json;
+    # With Flutter's Windows runner in place (from the scaffold) and Windows
+    # turned on, Flutter writes the plugin registrant for duh's packages as
+    # it builds; the runner below compiles it. Not --no-pub for that reason;
+    # pub itself still doesn't run (Nix wrote the package config).
     buildPhase = ''
       runHook preBuild
-      flutter build bundle --no-pub --release --target-platform windows-x64 \
+      cp -r ${studioScaffold}/windows/. windows/
+      chmod -R u+w windows
+      flutter config --enable-windows-desktop >/dev/null
+      flutter build bundle --release --target-platform windows-x64 \
         --asset-dir build/flutter_assets
       ${sdk}/bin/cache/dart-sdk/bin/dartaotruntime \
         ${sdk}/bin/cache/dart-sdk/bin/snapshots/frontend_server_aot.dart.snapshot \
@@ -75,6 +82,7 @@ let
       mkdir -p $out $debug
       cp build/app.dill $out/
       cp -r build/flutter_assets $out/
+      cp -r windows/flutter $out/registrant
       runHook postInstall
     '';
   };
@@ -91,7 +99,8 @@ let
     cp app.so $out/
   '';
 
-  # 3. The window: Flutter's runner template, compiled with MinGW.
+  # 3. The window: Flutter's runner (from the scaffold, with duh's changes)
+  #    and the plugin registrant Flutter wrote in step 1, compiled with MinGW.
   icon = pkgs.runCommand "duh-studio-ico" {
     nativeBuildInputs = [ pkgs.librsvg pkgs.imagemagick ];
   } ''
@@ -103,8 +112,11 @@ let
   runner = win.stdenv.mkDerivation {
     pname = "duh-studio-windows-runner";
     inherit version;
-    src = ../studio/windows;
+    src = "${studioScaffold}/windows";
     buildPhase = ''
+      chmod -R u+w .
+      mkdir -p flutter
+      cp ${kernel}/registrant/generated_plugin_registrant.* flutter/
       mkdir -p runner/resources
       cp ${icon} runner/resources/app_icon.ico
       cp ${engine}/flutter_windows.dll .
