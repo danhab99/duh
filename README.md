@@ -19,6 +19,15 @@ who don't think in terminals. There's a command line, and a desktop app,
 
 ## Install
 
+
+```
+### Try it out with Nix
+
+nix run github:danhab99/duh#duh
+
+nix run github:danhab99/duh#studio
+```
+
 Each [release](https://github.com/danhab99/duh/releases) has files that
 need nothing else installed:
 
