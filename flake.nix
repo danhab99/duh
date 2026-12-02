@@ -73,6 +73,12 @@
           directory = "${cargoVendor}"
         '';
 
+        # Runs before every build of the command line: fails it if the CLI's
+        # dependency tree (lib's included) contains an async runtime.
+        cliBanCheck = ''
+          ${pkgs.cargo-deny}/bin/cargo-deny --offline check --config ${./deny.toml} bans
+        '';
+
         # The CLI, built by any Rust platform: the pinned toolchain for the
         # package and its tests, nixpkgs' own for static and cross builds.
         mkDuh = rustPlatform: extra: rustPlatform.buildRustPackage ({
@@ -87,6 +93,8 @@
           # Every crate is fetched by Nix from the checksums in Cargo.lock;
           # no vendoring step or hand-maintained hash.
           cargoLock.lockFile = ./cli/Cargo.lock;
+
+          preBuild = cliBanCheck;
 
           # Run the lib's tests as well as the CLI's.
           cargoTestFlags = [ "--package" "duh" "--package" "lib" ];
