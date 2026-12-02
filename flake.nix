@@ -45,6 +45,38 @@
         };
 
         crates = import ./nix/crates.nix { inherit (pkgs) lib; };
+        # Each Cargo.lock's crate graph, made by crate2nix at build time
+        # (nix/cargo-nix.nix), not committed.
+        cargoNixFor = root: name: import ./nix/cargo-nix.nix {
+          inherit pkgs gitDepHashes cargoHome root name;
+          inherit (pkgs) crate2nix;
+          toolchain = buildToolchain;
+        };
+        workspaceCargoNix = cargoNixFor ./. "duh";
+        launcherCargoNix = cargoNixFor ./studio/windows/launcher "duh-studio-launcher";
+        # A build from the workspace's graph.
+        workspaceCrates = args:
+          let
+            given = args.crateOverrides or { };
+            # The bridge's generated half (studioBindings), placed into its
+            # source wherever it's built, before any other override.
+            withBindings = attrs: {
+              postUnpack = (attrs.postUnpack or "") + ''
+                cp ${studioBindings}/frb_generated.rs "$sourceRoot/src/frb_generated.rs"
+              '';
+            };
+          in
+          crates ({
+            cargoNix = workspaceCargoNix;
+            src = ./.;
+            inherit unifyMembers;
+          } // args // {
+            crateOverrides = given // {
+              duh_studio_native = attrs:
+                let first = withBindings attrs;
+                in first // (given.duh_studio_native or (_: { })) (attrs // first);
+            };
+          });
         # The workspace's members (Cargo.toml); their features are unified
         # in every build from Cargo.nix, as cargo does for a workspace.
         unifyMembers = [ "duh" "duh_studio_native" "lib" ];
@@ -52,10 +84,8 @@
         # profile's code generation; the binary itself is linked with fat LTO
         # across all of them, and stripped.
         cliCrates = cratePkgs: toolchain: cliCratesWith cratePkgs toolchain [ "-C lto=fat" "-C strip=symbols" ];
-        cliCratesWith = cratePkgs: toolchain: binaryOpts: crates {
+        cliCratesWith = cratePkgs: toolchain: binaryOpts: workspaceCrates {
           pkgs = cratePkgs;
-          cargoNix = ./Cargo.nix;
-          inherit unifyMembers;
           inherit toolchain;
           rustcOpts = [ "-C panic=abort" ];
           crateOverrides.duh = attrs: {
@@ -78,10 +108,8 @@
         # instead of panicking (checks.panicFree), so like the CLI it's built
         # with panic=abort, and every crate it shares with the CLI is the
         # same build. The library itself gets thin LTO, and is stripped.
-        studioCrates = cratePkgs: toolchain: crates {
+        studioCrates = cratePkgs: toolchain: workspaceCrates {
           pkgs = cratePkgs;
-          cargoNix = ./Cargo.nix;
-          inherit unifyMembers;
           inherit toolchain;
           rustcOpts = [ "-C panic=abort" ];
           crateOverrides.duh_studio_native = attrs: {
@@ -104,10 +132,8 @@
         cliBans = import ./nix/bans.nix {
           inherit pkgs;
           denyToml = ./deny.toml;
-          cliFor = cratePkgs: (crates {
+          cliFor = cratePkgs: (workspaceCrates {
             pkgs = cratePkgs;
-            cargoNix = ./Cargo.nix;
-            inherit unifyMembers;
           }).workspaceMembers.duh.build;
         };
 
@@ -115,10 +141,8 @@
         # the same panic=abort crates as the programs (nightly's
         # panic-abort-tests runs each test in its own process), so testing
         # builds nothing but the test binaries.
-        testsOf = member: (crates {
+        testsOf = member: (workspaceCrates {
           inherit pkgs;
-          cargoNix = ./Cargo.nix;
-          inherit unifyMembers;
           toolchain = buildToolchain;
           rustcOpts = [ "-C panic=abort" ];
           # Only on the test binary; the member's ordinary build stays the
@@ -131,10 +155,8 @@
         # `cargo test` would: rustdoc --test, with lib and its dependencies.
         libDoctests =
           let
-            built = (crates {
+            built = (workspaceCrates {
               inherit pkgs;
-              cargoNix = ./Cargo.nix;
-              inherit unifyMembers;
               toolchain = buildToolchain;
               rustcOpts = [ "-C panic=abort" ];
             }).workspaceMembers.lib.build;
@@ -165,12 +187,12 @@
         };
 
         versions = import ./nix/versions.nix {
-          inherit pkgs crates version;
+          inherit pkgs version;
           members = [
-            { dir = ./lib; cargoNix = ./Cargo.nix; crate = "lib"; }
-            { dir = ./cli; cargoNix = ./Cargo.nix; crate = "duh"; }
-            { dir = ./studio/native; cargoNix = ./Cargo.nix; crate = "duh_studio_native"; }
-            { dir = ./studio/windows/launcher; cargoNix = ./studio/windows/launcher/Cargo.nix; crate = "duh-studio-launcher"; }
+            ./lib
+            ./cli
+            ./studio/native
+            ./studio/windows/launcher
           ];
           pubspec = ./studio/pubspec.yaml;
         };
@@ -180,11 +202,10 @@
           extensions = [ "clippy" ];
         };
         panicFree = import ./nix/panic-free.nix {
-          inherit pkgs crates;
+          inherit pkgs;
+          crates = workspaceCrates;
           toolchain = buildToolchain;
           clippy = clippyToolchain;
-          cargoNix = ./Cargo.nix;
-          inherit unifyMembers;
           rustcOpts = [ "-C panic=abort" ];
           members = [
             { dir = ./lib; crate = "lib"; }
@@ -193,18 +214,13 @@
           ];
         };
 
-        cratesInSync = import ./nix/crates-in-sync.nix {
-          inherit pkgs crates;
-          dirs = [ ./. ./studio/windows/launcher ];
-        };
-
         # The CLI as a package: the binary, from the crate graph, once lib's
         # and the CLI's tests and the runtime ban have passed (they're built
         # once and shared by every platform's package; nothing of them ends
         # up in it).
         mkDuh = cratePkgs: toolchain: extra: pkgs.runCommand "duh-${version}" ({
           binary = (cliCrates cratePkgs toolchain).workspaceMembers.duh.build;
-          checks = [ cliBans duhTests cratesInSync versions panicFree ];
+          checks = [ cliBans duhTests versions panicFree ];
           meta = with pkgs.lib; {
             description = "deduplicative update helper";
             homepage = "https://github.com/danhab99/duh";
@@ -297,6 +313,18 @@
           ${gitSourceReplacements}
         '';
 
+        # The Dart <-> Rust bindings, written by the codegen at build time
+        # (see the file).
+        studioBindings = import ./nix/studio-bindings.nix {
+          inherit pkgs cargoHome;
+          inherit (pkgs) flutter;
+          codegen = pkgs.flutter_rust_bridge_codegen;
+          toolchain = rustToolchain;
+          dartTool = studioDartTool;
+          bridgeDeps = (studioCrates pkgs buildToolchain).workspaceMembers.duh_studio_native.build;
+          root = ./.;
+        };
+
         # The platform code `flutter create` writes, made by Nix from the
         # pinned Flutter instead of committed (see the file).
         studioScaffold = import ./nix/studio-scaffold.nix {
@@ -304,9 +332,16 @@
           inherit (pkgs) flutter;
         };
 
-        studioSrc = builtins.path {
+        # Studio's source as committed, plus the generated Dart bindings.
+        studioSrc = pkgs.runCommand "duh-studio-source" { } ''
+          cp -r ${studioOwnSrc} $out
+          chmod -R u+w $out
+          mkdir -p $out/lib/src
+          cp -r ${studioBindings}/dart $out/lib/src/rust
+        '';
+        studioOwnSrc = builtins.path {
           path = ./studio;
-          name = "duh-studio-source";
+          name = "duh-studio-own-source";
           filter = path: type:
             let base = builtins.baseNameOf path; in
             !(builtins.elem base [ "target" "build" ".dart_tool" "native" ])
@@ -378,12 +413,20 @@
         # list (every package a store path Nix fetched from pubspec.lock) and
         # the package graph Flutter reads beside it. The studio dev shell
         # installs these, so Flutter there never needs pub.
+        # The package config depends only on pubspec.yaml and the lock, so
+        # it comes from Studio's own source (not built; only read).
+        studioPackageConfig = (pkgs.flutter.buildFlutterApplication {
+          pname = "duh-studio-packages";
+          inherit version;
+          src = studioOwnSrc;
+          pubspecLock = pkgs.lib.importJSON ./studio/pubspec.lock.json;
+        }).packageConfig;
         studioDartTool = pkgs.runCommand "duh-studio-dart-tool" {
           nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pyyaml ])) ];
         } ''
           mkdir -p .dart_tool $out
           cp ${./studio/pubspec.yaml} pubspec.yaml
-          cp ${studio.packageConfig} .dart_tool/package_config.json
+          cp ${studioPackageConfig} .dart_tool/package_config.json
           python3 ${pkgs.path}/pkgs/build-support/dart/pub2nix/package-graph.py \
             > .dart_tool/package_graph.json
           cp .dart_tool/*.json $out/
@@ -470,7 +513,7 @@
 
         # duh Studio for Windows, as one .exe, built here (see the file).
         studioWindows = import ./nix/studio-windows.nix {
-          inherit pkgs version studioSrc studioScaffold crates studioCrates;
+          inherit pkgs version studioSrc studioScaffold crates studioCrates launcherCargoNix;
           toolchain = windowsToolchain;
         };
 
@@ -504,7 +547,7 @@
       in
       {
         packages = {
-          inherit duhTests cliBans duhDev studioScaffold;
+          inherit duhTests cliBans duhDev studioScaffold studioBindings;
           inherit duh studio screens;
           default = duh;
         } // pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
@@ -517,7 +560,7 @@
         };
 
         checks = {
-          inherit duh demo studioTest studioLockInSync studioSmoke cratesInSync versions panicFree;
+          inherit duh demo studioTest studioLockInSync studioSmoke versions panicFree;
         } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           inherit studioWindowsSmoke;
         };
@@ -526,7 +569,6 @@
           default = with pkgs; mkShell {
             buildInputs = [
               cargo-machete
-              crate2nix  # turns a lockfile into Cargo.nix: `just nix-crates`
               gdb
               just
               pkg-config
@@ -544,16 +586,15 @@
             buildInputs = with pkgs; [ duh python3 rclone time ];
           };
 
-          # Working on duh Studio: Flutter, the bridge codegen (pinned to
-          # match the flutter_rust_bridge crate and Dart package) and Rust.
+          # Working on duh Studio: Flutter and Rust. The generated parts
+          # (bindings, Flutter's platform code) come from Nix's builds:
+          # `just studio-generated` puts them in the tree.
           # Crates and Dart packages both come from Nix: cargo through
           # CARGO_HOME, Flutter through the .dart_tool above, which entering
           # the shell installs. Run Flutter with --no-pub so it uses them.
           studio = pkgs.mkShell {
             buildInputs = with pkgs; [
               flutter
-              flutter_rust_bridge_codegen
-              cargo-expand  # the codegen reads the crate through it
               rustToolchain
               pkg-config
               just

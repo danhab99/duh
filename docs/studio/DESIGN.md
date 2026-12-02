@@ -264,11 +264,12 @@ Found along the way, fixed as part of the move:
 - **Dev shells**: the same crates and Dart packages, from Nix. `CARGO_HOME`
   points cargo, offline, at a folder of every crate in every `Cargo.lock`;
   `.#studio` installs Nix's `.dart_tool` package list, and Flutter runs with
-  `--no-pub`. The codegen's `cargo-expand` comes from Nix too.
-- **Generated bindings are committed** (`studio/lib/src/rust/`,
-  `studio/native/src/frb_generated.rs`), so the Nix build never runs codegen.
-  Regenerating is a dev-shell step (`just studio-codegen`) using nixpkgs'
-  `flutter_rust_bridge_codegen` 2.12.0, pinned to the same version as the Dart package.
+  `--no-pub`.
+- **Generated bindings aren't committed** (`studio/lib/src/rust/`,
+  `studio/native/src/frb_generated.rs`): Nix runs nixpkgs'
+  `flutter_rust_bridge_codegen` 2.12.0 (the same version as the Dart package)
+  at build time, with rustc standing in for `cargo expand`
+  (`nix/studio-bindings.nix`). `just studio-generated` puts a copy in the tree.
 - **Flutter side**: `flutter.buildFlutterApplication` (Flutter 3.41.9 in the
   flake's nixpkgs) with the pub lock converted for Nix, no git-hosted packages,
   and the bridge library copied into the bundle's `lib/`, where the app loads

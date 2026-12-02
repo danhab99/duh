@@ -55,4 +55,11 @@ app.*.map.json
 /windows/runner/
 /windows/flutter/
 /windows/CMakeLists.txt
+/windows/.gitignore
 /.metadata
+
+# The Dart <-> Rust bindings, written by flutter_rust_bridge's codegen when
+# Nix builds (nix/studio-bindings.nix); `just studio-generated` puts a copy
+# here.
+/lib/src/rust/
+/native/src/frb_generated.rs

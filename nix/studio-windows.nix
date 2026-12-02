@@ -13,7 +13,7 @@
 #   4. duh's engine, cross-compiled from Rust as a DLL.
 #
 # The launcher then packs the whole folder into one .exe.
-{ pkgs, version, studioSrc, studioScaffold, crates, studioCrates, toolchain }:
+{ pkgs, version, studioSrc, studioScaffold, crates, studioCrates, launcherCargoNix, toolchain }:
 let
   inherit (pkgs) lib;
   flutter = pkgs.flutter;
@@ -178,7 +178,8 @@ let
 
   launcher = (crates {
     pkgs = win;
-    cargoNix = ../studio/windows/launcher/Cargo.nix;
+    cargoNix = launcherCargoNix;
+    src = ../studio/windows/launcher;
     inherit toolchain;
     crateOverrides.duh-studio-launcher = _: {
       # Its release profile: small, and stripped.

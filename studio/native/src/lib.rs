@@ -1,6 +1,7 @@
 //! The bridge between duh Studio (Dart) and duh's engine (`lib`).
 //! Everything Dart can call lives in `api`; `frb_generated` is written by
-//! flutter_rust_bridge_codegen (`just studio-codegen`) and committed.
+//! flutter_rust_bridge_codegen when Nix builds the bridge (nix/
+//! studio-bindings.nix). `just studio-generated` puts a copy here.
 
 pub mod api;
 mod core;

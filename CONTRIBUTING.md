@@ -54,7 +54,7 @@ pub. Pass Flutter `--no-pub` (the `just` recipes do).
 | `just studio-test` | Studio's tests in the Nix sandbox: the bridge crate's, the widget tests, and the real engine through the bridge |
 | `just studio-screens` | render Studio's screens to `studio/test_screens/out/` |
 | `just docs-screens` | render them with Nix into `docs/images/` |
-| `just studio-codegen` | regenerate the bridge after changing `studio/native/src/api` (slow) |
+| `just studio-generated` | put Nix's generated bindings and Flutter platform code into `studio/`, for working there with Flutter and cargo |
 
 `nix flake check` is the same as `just check`.
 
@@ -67,9 +67,9 @@ pub.dev, and you run it on purpose, outside the dev shells:
 - **A crate:** edit the `Cargo.toml`, then re-lock that crate's folder
   with `nix shell nixpkgs#cargo -c cargo update -p <crate>` (or
   `cargo generate-lockfile`) at the repository root: lib, the CLI and
-  Studio's bridge are one workspace with one `Cargo.lock`. Then run
-  `just nix-crates` to remake `Cargo.nix` from it. Commit both. `nix flake
-  check` fails if a `Cargo.nix` doesn't match its `Cargo.lock`.
+  Studio's bridge are one workspace with one `Cargo.lock`. Commit it; Nix
+  makes the crate graph it builds from (`Cargo.nix`) from the lock file
+  each time, so there's nothing else to update.
 - **A Dart package:** edit `studio/pubspec.yaml`, re-lock it with
   `nix shell nixpkgs#flutter -c flutter pub get` in `studio/`, then
   `just studio-lock` to remake `pubspec.lock.json`, the copy Nix reads.
@@ -92,11 +92,19 @@ docs/             the documentation
 demo.sh           the standard (below)
 ```
 
-Only duh's own code is committed. The platform code `flutter create`
-writes (the Linux and Windows runners) is made by Nix from the pinned
-Flutter at build time, with duh's few changes to it applied in
-`nix/studio-scaffold.nix`; `just studio-scaffold` puts a copy in `studio/`
-(git-ignored) for running the app with Flutter while developing.
+Only duh's own code is committed. What tools write is made by Nix at
+build time from what is committed:
+
+- the crate graph Nix builds from (`Cargo.nix`), by crate2nix from
+  `Cargo.lock` (`nix/cargo-nix.nix`);
+- duh Studio's Dart <-> Rust bindings, by flutter_rust_bridge's codegen
+  from `studio/native/src/api` (`nix/studio-bindings.nix`), with rustc
+  standing in for `cargo expand`;
+- the platform code `flutter create` writes (the Linux and Windows
+  runners), with duh's few changes to it applied (`nix/studio-scaffold.nix`).
+
+`just studio-generated` puts the bindings and the platform code into
+`studio/` (git-ignored) for working there with Flutter and cargo.
 
 **New behaviour goes in the library first.** The command line and the app
 are thin shells over `lib::ops`: they parse input, call one operation,

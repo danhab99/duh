@@ -10,8 +10,10 @@
 {
   # pkgs for the target: pkgs, pkgsStatic, pkgsCross.mingwW64, …
   pkgs,
-  # A generated Cargo.nix.
+  # A generated Cargo.nix (nix/cargo-nix.nix), and the source its local
+  # crates are in.
   cargoNix,
+  src,
   # The rustc for every crate; null for the one `pkgs` has.
   toolchain ? null,
   # Added to every crate's rustc flags (not build scripts' or proc macros').
@@ -47,7 +49,7 @@ let
     (builtins.hashString "sha256" (toString rustcOpts));
 
   # The union of the members' features, by "name version", for a platform.
-  plain = pkgs.callPackage cargoNix { };
+  plain = pkgs.callPackage (import cargoNix) { workspaceSrc = src; };
   unifiedFeatures = cratePkgs:
     let
       target = plain.internal.makeDefaultTarget cratePkgs.stdenv.hostPlatform // { test = false; };
@@ -64,7 +66,8 @@ let
     value = unifiedFeatures p;
   }) [ pkgs pkgs.buildPackages ]);
 in
-pkgs.callPackage cargoNix {
+pkgs.callPackage (import cargoNix) {
+  workspaceSrc = src;
   pkgs = marked;
   buildRustCrateForPkgs = cratePkgs:
     let

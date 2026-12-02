@@ -284,7 +284,7 @@ made, and [docs/FORMAT.md](docs/FORMAT.md) for how spaces are stored.
 | `just build` / `just check` | build, or run every test and the demo |
 | `just studio-test` | Studio's tests in the Nix sandbox, including the real engine |
 | `just studio-screens` | render Studio's screens to `studio/test_screens/out/` |
-| `just studio-codegen` | regenerate the bridge after changing `studio/native/src/api` (slow) |
+| `just studio-generated` | put Nix's generated bindings and Flutter platform code into `studio/`, for working there with Flutter and cargo |
 
 **Releasing.** Push an annotated tag. CI builds `nix build .#ci` from that
 exact commit and publishes its files. The tag's first line becomes the

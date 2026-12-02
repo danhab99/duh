@@ -5,7 +5,7 @@
 # on any of them. Tests are allowed to panic: that's how they fail. The
 # crates they depend on are the ordinary builds (same flags, so the same
 # store paths); only these three are compiled again, with clippy.
-{ pkgs, crates, toolchain, clippy, cargoNix, unifyMembers, rustcOpts, members }:
+{ pkgs, crates, toolchain, clippy, rustcOpts, members }:
 
 let
   inherit (pkgs) lib;
@@ -23,7 +23,7 @@ let
   };
   check = { dir, crate }:
     (crates {
-      inherit pkgs toolchain cargoNix unifyMembers rustcOpts;
+      inherit pkgs toolchain rustcOpts;
       compilers.${crate} = clippyAsRustc;
       crateOverrides.${crate} = _: {
         lints = (builtins.fromTOML (builtins.readFile (dir + "/Cargo.toml"))).lints;

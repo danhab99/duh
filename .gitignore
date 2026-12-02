@@ -25,3 +25,7 @@ cli/test-data
 cli/vendor
 result
 result-*
+
+# Made by Nix from the lock files at build time (nix/cargo-nix.nix)
+Cargo.nix
+crate-hashes.json
