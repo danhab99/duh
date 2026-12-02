@@ -24,3 +24,4 @@ cli/test-data
 # cli/vendor
 cli/vendor
 result
+result-*

@@ -32,25 +32,55 @@
         # it's present, rustc writes paths into it into every binary's panic
         # messages, and the whole toolchain (1.6 GB) lands in the closure.
         buildToolchain = pkgs.rust-bin.nightly.latest.minimal;
-        rustPlatform = pkgs.makeRustPlatform {
-          cargo = buildToolchain;
-          rustc = buildToolchain;
-        };
 
         crates = import ./nix/crates.nix { inherit (pkgs) lib; };
         # The command line, crate by crate. Every crate gets the release
         # profile's code generation; the binary itself is linked with fat LTO
         # across all of them, and stripped.
-        cliCrates = cratePkgs: toolchain: crates {
+        cliCrates = cratePkgs: toolchain: cliCratesWith cratePkgs toolchain [ "-C lto=fat" "-C strip=symbols" ];
+        cliCratesWith = cratePkgs: toolchain: binaryOpts: crates {
           pkgs = cratePkgs;
           cargoNix = ./cli/Cargo.nix;
           inherit toolchain;
           rustcOpts = [ "-C panic=abort" ];
           crateOverrides.duh = attrs: {
-            extraRustcOpts = attrs.extraRustcOpts ++ [ "-C lto=fat" "-C strip=symbols" ];
+            extraRustcOpts = attrs.extraRustcOpts ++ binaryOpts;
           };
         };
-        duhByCrate = (cliCrates pkgs buildToolchain).rootCrate.build;
+
+        # The same binary for working on duh: every crate is the release
+        # build's (same store paths, already built), but the binary is linked
+        # without LTO and compiled in parallel. Rebuilding after an edit to
+        # lib takes seconds instead of minutes; don't ship it.
+        duhDev = pkgs.runCommand "duh-dev-${cliToml.package.version}" {
+          binary = (cliCratesWith pkgs buildToolchain [ "-C codegen-units=16" ]).rootCrate.build;
+          meta.mainProgram = "duh";
+        } ''
+          mkdir -p $out/bin
+          cp "$binary"/bin/* $out/bin/
+        '';
+        # duh Studio's bridge to lib, crate by crate. The bridge catches Rust
+        # panics and reports them to Dart, so unlike the CLI it unwinds; its
+        # crates use default flags, the same crates lib's tests use. The
+        # library itself gets thin LTO across them, and is stripped.
+        studioCrates = cratePkgs: toolchain: crates {
+          pkgs = cratePkgs;
+          cargoNix = ./studio/native/Cargo.nix;
+          inherit toolchain;
+          crateOverrides.duh_studio_native = attrs: {
+            # Only the shared library Dart loads; with an rlib beside it,
+            # rustc can't run LTO.
+            type = [ "cdylib" ];
+            extraRustcOpts = (attrs.extraRustcOpts or [ ]) ++ [ "-C lto=thin" "-C strip=symbols" ];
+          };
+        };
+        # The library, under the name the app loads (buildRustCrate adds a
+        # hash to the file name).
+        studioNative = pkgs.runCommand "duh-studio-native-0.1.0" { } ''
+          mkdir -p $out/lib
+          cp ${(studioCrates pkgs buildToolchain).rootCrate.build.lib}/lib/libduh_studio_native-*.so \
+            $out/lib/libduh_studio_native.so
+        '';
 
         # The runtime ban (deny.toml), checked on the CLI's crate graph for
         # every platform it lists.
@@ -97,10 +127,55 @@
         duhTests = pkgs.linkFarm "duh-tests" {
           lib = testsOf ./lib/Cargo.nix;
           cli = testsOf ./cli/Cargo.nix;
+          studio-native = testsOf ./studio/native/Cargo.nix;
           lib-doctests = libDoctests;
         };
 
+        cratesInSync = import ./nix/crates-in-sync.nix {
+          inherit pkgs crates;
+          dirs = [ ./cli ./lib ./studio/native ./studio/windows/launcher ];
+        };
+
         cliToml = builtins.fromTOML (builtins.readFile ./cli/Cargo.toml);
+
+        # The CLI as a package: the binary, from the crate graph, once lib's
+        # and the CLI's tests and the runtime ban have passed (they're built
+        # once and shared by every platform's package; nothing of them ends
+        # up in it).
+        mkDuh = cratePkgs: toolchain: extra: pkgs.runCommand "duh-${cliToml.package.version}" ({
+          binary = (cliCrates cratePkgs toolchain).rootCrate.build;
+          checks = [ cliBans duhTests cratesInSync ];
+          meta = with pkgs.lib; {
+            description = "deduplicative update helper";
+            homepage = "https://github.com/danhab99/duh";
+            license = licenses.mit;
+            mainProgram = "duh";
+            maintainers = [{
+              name = "Dan Habot";
+              email = "dan.habot@gmail.com";
+            }];
+          };
+        } // removeAttrs extra [ "postInstall" ]) ''
+          mkdir -p $out/bin
+          cp "$binary"/bin/* $out/bin/
+          ${extra.postInstall or ""}
+        '';
+
+        # The native build also installs the manual pages, written by duh
+        # itself from its command definitions: `man duh`, `man duh-save`, …
+        duh = mkDuh pkgs buildToolchain {
+          nativeBuildInputs = [ pkgs.installShellFiles ];
+          postInstall = ''
+            "$out/bin/duh" __man man
+            installManPage man/*.1
+          '';
+        };
+
+        # Release builds of the CLI that run anywhere, not only under Nix:
+        # fully static for Linux (musl), and cross-compiled for Windows, with
+        # nixpkgs' Rust for those targets.
+        duhStatic = mkDuh pkgs.pkgsStatic null { };
+        duhWindows = mkDuh pkgs.pkgsCross.mingwW64 null { };
 
         # The git repos every Rust build of duh depends on (see
         # lib/Cargo.toml): the opendal and reqsign forks, and plainwire. One
@@ -109,14 +184,6 @@
           "opendal-core-0.59.5" = "sha256-t4lGzC0+02qxAEdE2p3i4xCII1pEalEIeeD7PaOwHME=";
           "plainwire_opendal-0.0.0" = "sha256-x5X9QkHZQ84ANDIuof5dYJ4ol5OKx0XKhvi4riFkQkw=";
           "reqsign-google-3.0.4" = "sha256-5WoLABlMbb/vlVmeAzTF02bXdcPXl0iWhVdvhN9R/kY=";
-        };
-
-        src = builtins.path {
-          path = ./.;
-          name = "duh-source";
-          filter = path: type:
-            let base = builtins.baseNameOf path; in
-            base != "target" && base != ".git" && base != "result";
         };
 
         # Every crate any of duh's lockfiles names, fetched by Nix from the
@@ -170,93 +237,6 @@
           ${gitSourceReplacements}
         '';
 
-        # Runs before every build of the command line: fails it if the CLI's
-        # dependency tree (lib's included) contains an async runtime.
-        cliBanCheck = ''
-          ${pkgs.cargo-deny}/bin/cargo-deny --offline check --config ${./deny.toml} bans
-        '';
-
-        # The CLI, built by any Rust platform: the pinned toolchain for the
-        # package and its tests, nixpkgs' own for static and cross builds.
-        mkDuh = rustPlatform: extra: rustPlatform.buildRustPackage ({
-          pname = "duh";
-          version = cliToml.package.version;
-          buildType = "release";
-
-          inherit src;
-          # The `cli` crate lives in `cli/` and depends on `../lib`.
-          setSourceRoot = "sourceRoot=$(echo */cli)";
-
-          # Every crate is fetched by Nix from the checksums in Cargo.lock;
-          # no vendoring step or hand-maintained hash.
-          cargoLock = {
-            lockFile = ./cli/Cargo.lock;
-            outputHashes = gitDepHashes;
-          };
-
-          preBuild = cliBanCheck;
-
-          # Run the lib's tests as well as the CLI's.
-          cargoTestFlags = [ "--package" "duh" "--package" "lib" ];
-
-          nativeBuildInputs = with pkgs; [
-            pkg-config
-          ];
-
-          env = {
-            CARGO_PROFILE_RELEASE_OPT_LEVEL = "3";
-            CARGO_PROFILE_RELEASE_LTO = "fat";
-            CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "1";
-            CARGO_PROFILE_RELEASE_PANIC = "abort";
-            CARGO_PROFILE_RELEASE_STRIP = "symbols";
-          };
-
-          meta = with pkgs.lib; {
-            description = "deduplicative update helper";
-            homepage = "https://github.com/danhab99/duh";
-            license = licenses.mit;
-            mainProgram = "duh";
-            maintainers = [{
-              name = "Dan Habot";
-              email = "dan.habot@gmail.com";
-            }];
-          };
-        } // extra);
-
-        # The native build also installs the manual pages, written by duh
-        # itself from its command definitions: `man duh`, `man duh-save`, …
-        duh = mkDuh rustPlatform {
-          nativeBuildInputs = [ pkgs.pkg-config pkgs.installShellFiles ];
-          postInstall = ''
-            "$out/bin/duh" __man man
-            installManPage man/*.1
-          '';
-        };
-
-        # Release builds of the CLI that run anywhere, not only under Nix:
-        # fully static for Linux (musl), and cross-compiled for Windows.
-        # Their tests ran in `duh` already; these only change the target.
-        duhStatic = mkDuh pkgs.pkgsStatic.rustPlatform { doCheck = false; };
-        duhWindows = mkDuh pkgs.pkgsCross.mingwW64.rustPlatform { doCheck = false; };
-
-        # duh Studio's bridge to lib: a shared library Dart loads at start.
-        # Built like the CLI, every crate fetched by Nix from Cargo.lock.
-        studioNative = rustPlatform.buildRustPackage {
-          pname = "duh-studio-native";
-          version = "0.1.0";
-          inherit src;
-          setSourceRoot = "sourceRoot=$(echo */studio/native)";
-          cargoLock = {
-            lockFile = ./studio/native/Cargo.lock;
-            outputHashes = gitDepHashes;
-          };
-          nativeBuildInputs = with pkgs; [ pkg-config ];
-          # The bridge catches Rust panics and reports them to Dart, so
-          # unlike the CLI it must not be built with panic = abort.
-          env.CARGO_PROFILE_RELEASE_LTO = "thin";
-          env.CARGO_PROFILE_RELEASE_STRIP = "symbols";
-        };
-
         studioSrc = builtins.path {
           path = ./studio;
           name = "duh-studio-source";
@@ -277,7 +257,7 @@
           pubspecLock = pkgs.lib.importJSON ./studio/pubspec.lock.json;
           buildPhase = ''
             runHook preBuild
-            flutter test --update-goldens \
+            flutter test --no-pub --update-goldens \
               --dart-define=ICONS=${pkgs.flutter.sdk}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf \
               test_screens/screens_test.dart
             runHook postBuild
@@ -348,6 +328,9 @@
           version = "0.1.0";
           src = studioSrc;
           pubspecLock = pkgs.lib.importJSON ./studio/pubspec.lock.json;
+          # Nix wrote the package config from pubspec.lock.json, one
+          # derivation per package; pub doesn't run.
+          flutterBuildFlags = [ "--no-pub" ];
           # A launcher entry, so the app shows up in rofi, application menus
           # and anything else that reads share/applications.
           nativeBuildInputs = [ pkgs.copyDesktopItems ];
@@ -413,8 +396,7 @@
 
         # duh Studio for Windows, as one .exe, built here (see the file).
         studioWindows = import ./nix/studio-windows.nix {
-          inherit pkgs studioSrc gitDepHashes;
-          rustSrc = src;
+          inherit pkgs studioSrc crates studioCrates;
         };
 
         # Everything a release ships, in one folder. CI builds this and
@@ -440,13 +422,13 @@
           ];
         } ''
           mkdir work
-          DUH=${duh}/bin/duh bash ${src}/demo.sh "$PWD/work" > $out || { cat $out; exit 1; }
+          DUH=${duh}/bin/duh bash ${./demo.sh} "$PWD/work" > $out || { cat $out; exit 1; }
           cat $out
         '';
       in
       {
         packages = {
-          inherit duhByCrate duhTests cliBans;
+          inherit duhTests cliBans duhDev;
           inherit duh studio screens;
           default = duh;
         } // pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
@@ -459,7 +441,7 @@
         };
 
         checks = {
-          inherit duh demo studioTest studioLockInSync studioSmoke;
+          inherit duh demo studioTest studioLockInSync studioSmoke cratesInSync;
         } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           inherit studioWindowsSmoke;
         };

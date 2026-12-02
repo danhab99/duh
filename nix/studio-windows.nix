@@ -13,7 +13,7 @@
 #   4. duh's engine, cross-compiled from Rust as a DLL.
 #
 # The launcher then packs the whole folder into one .exe.
-{ pkgs, studioSrc, rustSrc, gitDepHashes }:
+{ pkgs, studioSrc, crates, studioCrates }:
 let
   inherit (pkgs) lib;
   flutter = pkgs.flutter;
@@ -21,10 +21,6 @@ let
   win = pkgs.pkgsCross.mingwW64;
   # The bridge needs a newer Rust than nixpkgs' own, so cross builds use the
   # pinned nightly (as the Linux build does) with Windows' standard library.
-  winRust = win.makeRustPlatform {
-    cargo = toolchain;
-    rustc = toolchain;
-  };
   toolchain = pkgs.rust-bin.nightly.latest.minimal.override {
     targets = [ "x86_64-pc-windows-gnu" ];
   };
@@ -55,7 +51,7 @@ let
     pubspecLock = lib.importJSON ../studio/pubspec.lock.json;
     buildPhase = ''
       runHook preBuild
-      flutter build bundle --release --target-platform windows-x64 \
+      flutter build bundle --no-pub --release --target-platform windows-x64 \
         --asset-dir build/flutter_assets
       ${sdk}/bin/cache/dart-sdk/bin/dartaotruntime \
         ${sdk}/bin/cache/dart-sdk/bin/snapshots/frontend_server_aot.dart.snapshot \
@@ -133,19 +129,11 @@ let
   };
 
   # 4. duh's engine as a DLL.
-  native = winRust.buildRustPackage {
-    pname = "duh-studio-native-windows";
-    version = "0.1.0";
-    src = rustSrc;
-    setSourceRoot = "sourceRoot=$(echo */studio/native)";
-    cargoLock = {
-      lockFile = ../studio/native/Cargo.lock;
-      outputHashes = gitDepHashes;
-    };
-    doCheck = false;
-    env.CARGO_PROFILE_RELEASE_LTO = "thin";
-    env.CARGO_PROFILE_RELEASE_STRIP = "symbols";
-  };
+  native = pkgs.runCommand "duh-studio-native-windows-0.1.0" { } ''
+    mkdir -p $out/bin
+    cp ${(studioCrates win toolchain).rootCrate.build.lib}/lib/duh_studio_native-*.dll \
+      $out/bin/duh_studio_native.dll
+  '';
 
   # The app's folder, laid out as `flutter build windows` lays it out.
   bundle = pkgs.runCommand "duh-studio-windows-bundle" { } ''
@@ -174,17 +162,24 @@ let
     EOF
   '';
 
-  launcher = winRust.buildRustPackage {
-    pname = "duh-studio-windows";
-    version = "0.1.0";
-    src = ../studio/windows/launcher;
-    cargoLock.lockFile = ../studio/windows/launcher/Cargo.lock;
-    doCheck = false;
-    DUH_STUDIO_PAYLOAD = payload;
-    # The payload's store hash names the folder it unpacks to, so a new
-    # version never runs an old one's files.
-    DUH_STUDIO_PAYLOAD_ID = builtins.substring 11 12 (builtins.unsafeDiscardStringContext "${payload}");
-  };
+  launcher = (crates {
+    pkgs = win;
+    cargoNix = ../studio/windows/launcher/Cargo.nix;
+    inherit toolchain;
+    crateOverrides.duh-studio-launcher = _: {
+      # Its release profile: small, and stripped.
+      extraRustcOpts = [ "-C opt-level=s" "-C strip=symbols" ];
+      # buildRustCrate renames a binary rustc wrote as duh_studio.exe by
+      # looking for duh_studio, without the .exe, so build it under rustc's
+      # own name and rename it here.
+      crateBin = [{ name = "duh_studio"; path = "src/main.rs"; }];
+      postInstall = "mv $out/bin/duh_studio.exe $out/bin/duh-studio.exe";
+      DUH_STUDIO_PAYLOAD = payload;
+      # The payload's store hash names the folder it unpacks to, so a new
+      # version never runs an old one's files.
+      DUH_STUDIO_PAYLOAD_ID = builtins.substring 11 12 (builtins.unsafeDiscardStringContext "${payload}");
+    };
+  }).rootCrate.build;
 in
 {
   inherit kernel aot runner native bundle launcher;
