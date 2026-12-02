@@ -1,6 +1,7 @@
 // The real engine, through the real bridge: proves every call and type
-// crosses from Dart to Rust and back. Needs the bridge library built
-// (`cd native && cargo build`); skipped otherwise.
+// crosses from Dart to Rust and back. Needs the bridge library: the one
+// at $DUH_STUDIO_NATIVE (Nix's, in `just studio-test`), else a local
+// `cargo build` in native/; skipped when there is neither.
 
 import 'dart:io';
 
@@ -9,7 +10,8 @@ import 'package:duh_studio/src/rust/frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const lib = 'native/target/debug/libduh_studio_native.so';
+final lib = Platform.environment['DUH_STUDIO_NATIVE'] ??
+    'native/target/debug/libduh_studio_native.so';
 
 void main() {
   final built = File(lib).existsSync();

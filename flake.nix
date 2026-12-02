@@ -179,6 +179,43 @@
           '';
         };
 
+        # Studio's tests in the sandbox: the widget tests against a fake
+        # engine, and the real engine through the bridge (the library Nix
+        # built above).
+        studioTest = pkgs.flutter.buildFlutterApplication {
+          pname = "duh-studio-test";
+          version = "0.1.0";
+          src = studioSrc;
+          pubspecLock = pkgs.lib.importJSON ./studio/pubspec.lock.json;
+          buildPhase = ''
+            runHook preBuild
+            DUH_STUDIO_NATIVE=${studioNative}/lib/libduh_studio_native.so \
+              flutter test --no-pub test/
+            runHook postBuild
+          '';
+          installPhase = ''
+            runHook preInstall
+            mkdir -p $debug
+            touch $out
+            runHook postInstall
+          '';
+        };
+
+        # Nix reads Studio's Dart packages from pubspec.lock.json (Nix can't
+        # parse YAML); this fails when it no longer says what pubspec.lock does.
+        # `just studio-lock` remakes it.
+        studioLockInSync = pkgs.runCommand "duh-studio-lock-in-sync" {
+          nativeBuildInputs = [ pkgs.yq pkgs.jq ];
+        } ''
+          yq -S . ${./studio/pubspec.lock} > yaml.json
+          jq -S . ${./studio/pubspec.lock.json} > json.json
+          diff -u json.json yaml.json || {
+            echo "studio/pubspec.lock.json is out of date: run \`just studio-lock\`" >&2
+            exit 1
+          }
+          touch $out
+        '';
+
         # Studio's .dart_tool, as Nix's Flutter builds set it up: the package
         # list (every package a store path Nix fetched from pubspec.lock) and
         # the package graph Flutter reads beside it. The studio dev shell
@@ -310,7 +347,7 @@
         };
 
         checks = {
-          inherit duh demo studioSmoke;
+          inherit duh demo studioTest studioLockInSync studioSmoke;
         } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           inherit studioWindowsSmoke;
         };

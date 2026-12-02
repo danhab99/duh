@@ -38,12 +38,14 @@ studio:
 studio-codegen:
     cd studio && nix develop ..#studio --command flutter_rust_bridge_codegen generate
 
-# duh Studio's tests: widget tests against a fake engine, and the real
-# engine through the bridge.
+# duh Studio's tests, in the Nix sandbox: the bridge crate's own tests,
+# widget tests against a fake engine, and the real engine through the bridge.
 studio-test:
-    cd studio/native && nix develop ../..#studio --command cargo test
-    cd studio/native && nix develop ../..#studio --command cargo build
-    cd studio && nix develop ..#studio --command flutter test --no-pub
+    nix build .#checks.x86_64-linux.studioTest --no-link -L
+
+# Remake studio/pubspec.lock.json (what Nix reads) from studio/pubspec.lock.
+studio-lock:
+    cd studio && nix develop ..#studio --command bash -c 'yq . pubspec.lock > pubspec.lock.json'
 
 # Render duh Studio's main screens to studio/test_screens/out/*.png.
 studio-screens:
