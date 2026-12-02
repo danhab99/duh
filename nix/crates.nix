@@ -20,6 +20,14 @@
   crateOverrides ? { },
   # A different compiler for some crates, by crate name.
   compilers ? { },
+  # Workspace members whose features are unified, as cargo does when it
+  # builds a workspace: every crate gets the union of the features any of
+  # them needs, so a crate they share is one build. (crate2nix works them
+  # out per member, so otherwise one member turning on, say, libc's `std`
+  # makes every crate above libc a separate build.) The union never adds a
+  # dependency: a feature that needs one a member doesn't have fails to
+  # compile instead.
+  unifyMembers ? [ ],
 }:
 
 let
@@ -37,6 +45,24 @@ let
   # name no crate declares or tests for.
   flagsFeature = "nix-rustc-flags-" + builtins.substring 0 8
     (builtins.hashString "sha256" (toString rustcOpts));
+
+  # The union of the members' features, by "name version", for a platform.
+  plain = pkgs.callPackage cargoNix { };
+  unifiedFeatures = cratePkgs:
+    let
+      target = plain.internal.makeDefaultTarget cratePkgs.stdenv.hostPlatform // { test = false; };
+      byMember = map (m: plain.internal.mergePackageFeatures { packageId = m; inherit target; }) unifyMembers;
+      keyOf = id: "${plain.internal.crates.${id}.crateName} ${plain.internal.crates.${id}.version}";
+    in
+    lib.foldl' (acc: feats: lib.foldl' (a: id:
+      let k = keyOf id; in a // { ${k} = lib.unique ((a.${k} or [ ]) ++ feats.${id}); }
+    ) acc (builtins.attrNames feats)) { } byMember;
+  # Worked out once per platform (the target's, and the build machine's for
+  # build scripts and proc macros), not once per crate.
+  unifiedByPlatform = builtins.listToAttrs (map (p: {
+    name = p.stdenv.hostPlatform.config;
+    value = unifiedFeatures p;
+  }) [ pkgs pkgs.buildPackages ]);
 in
 pkgs.callPackage cargoNix {
   pkgs = marked;
@@ -82,7 +108,13 @@ pkgs.callPackage cargoNix {
           done
         fi
       '';
-      baseWithRust = args: base (args // {
+      unified = if unifyMembers == [ ] then { } else unifiedByPlatform.${cratePkgs.stdenv.hostPlatform.config};
+      # Sorted: the order is part of the build's hash.
+      withUnified = args: if unifyMembers == [ ] then args else args // {
+        features = lib.sort (a: b: a < b) (lib.unique ((args.features or [ ])
+          ++ (unified."${args.crateName or ""} ${args.version or ""}" or [ ])));
+      };
+      baseWithRust = args0: let args = withUnified args0; in base (args // {
         rust = compilers.${args.crateName or ""} or rust;
         buildInputs = (args.buildInputs or [ ]) ++ mingwInputs;
         postInstall = (args.postInstall or "") + keepNativeLibs;
