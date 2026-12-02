@@ -40,7 +40,8 @@ pub fn strip_between(space: &Space, old: Box<dyn ReadSeek>, new: Box<dyn ReadSee
     )?;
     // Added data arrives in bounded pieces; a strip shows each run once.
     let mut strip: Vec<Span> = Vec::new();
-    for span in frags.map(|f| Span::from(&f)) {
+    for frag in frags {
+        let span = Span::from(&frag?);
         match (strip.last_mut(), span) {
             (Some(Span::Added(a)), Span::Added(b)) => *a += b,
             (Some(Span::Kept(a)), Span::Kept(b)) => *a += b,

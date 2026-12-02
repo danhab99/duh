@@ -3,7 +3,7 @@ use std::{
     error::Error,
     fs::OpenOptions,
     io::{BufWriter, Read, Write},
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Mutex, OnceLock},
 };
 
@@ -43,14 +43,6 @@ pub fn log_active() -> bool {
         }
     }
     false
-}
-
-pub fn get_cwd() -> String {
-    std::env::current_dir()
-        .unwrap()
-        .to_str()
-        .unwrap_or_default()
-        .to_owned()
 }
 
 /// Returns true when `DUH_VERBOSE` env var is set to `1`, `true` or `yes`.
@@ -144,37 +136,6 @@ pub fn find_duh_dir(start_path: &str) -> Result<(PathBuf, Option<PathBuf>), Box<
     Err(Box::new(NoSpace {
         details: String::from("not inside a duh space"),
     }))
-}
-
-pub fn find_file(start_path: &str, target: &str) -> Result<String, Box<dyn Error>> {
-    let mut path = PathBuf::from(start_path);
-
-    loop {
-        let mut p = path.clone();
-
-        if p.eq(&PathBuf::from("/")) {
-            return Err(Box::new(NoSpace {
-                details: String::from("not inside a duh space"),
-            }));
-        }
-
-        p.push(target);
-        vlog!("Checking path {}", p.display());
-
-        if Path::new(p.to_str().unwrap_or("")).exists() {
-            break;
-        }
-
-        if !path.pop() {
-            break;
-        }
-    }
-
-    Ok(format!(
-        "{}/{}",
-        String::from(path.to_str().unwrap()),
-        target
-    ))
 }
 
 pub fn hash_string(txt: String) -> Result<String, Box<dyn Error>> {

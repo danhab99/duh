@@ -96,10 +96,10 @@ pub enum Object {
 }
 
 impl Object {
-    pub fn to_msgpack(&self) -> Vec<u8> {
+    pub fn to_msgpack(&self) -> Result<Vec<u8>, rmp_serde::encode::Error> {
         let mut buf = Vec::new();
-        self.serialize(&mut Serializer::new(&mut buf)).unwrap();
-        buf.to_vec()
+        self.serialize(&mut Serializer::new(&mut buf))?;
+        Ok(buf)
     }
 
     pub fn from_msgpack(bin: Vec<u8>) -> Result<Object, Box<dyn Error>> {
@@ -116,7 +116,7 @@ impl Object {
     }
 
     pub fn hash(&self) -> Result<(Vec<u8>, Hash), Box<dyn Error>> {
-        let msgpack = self.to_msgpack();
+        let msgpack = self.to_msgpack()?;
         let hash = Hash::from_string(hash_bytes(&msgpack))?;
 
         return Ok((msgpack, hash));
@@ -173,7 +173,11 @@ impl FromStr for ObjectReference {
 
 impl From<String> for ObjectReference {
     fn from(value: String) -> Self {
-        return ObjectReference::from_str(&value.as_str()).unwrap();
+        // from_str can't fail (its error type has no values).
+        match ObjectReference::from_str(&value) {
+            Ok(r) => r,
+            Err(never) => match never {},
+        }
     }
 }
 
@@ -219,7 +223,7 @@ mod tests {
             fragments: vec![],
             base_path: Some("old/name.bin".into()),
         };
-        let bytes = Object::File(f).to_msgpack();
+        let bytes = Object::File(f).to_msgpack().unwrap();
         match Object::from_msgpack(bytes).unwrap() {
             Object::File(f) => assert_eq!(f.base_path.as_deref(), Some("old/name.bin")),
             _ => panic!("expected a file object"),

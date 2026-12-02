@@ -252,8 +252,9 @@ impl Space {
 
     pub fn get_path_in_worktree_str(&self, p: &str) -> SpaceResult<String> {
         let b = self.get_path_in_worktree(p)?;
-        let s = b.into_os_string().into_string().unwrap();
-        Ok(s)
+        b.into_os_string()
+            .into_string()
+            .map_err(|p| format!("{} isn't a name duh can use: it isn't valid text", p.to_string_lossy()).into())
     }
 
     /// Return a list of file paths currently present in the index (cloned).
@@ -329,7 +330,7 @@ impl Space {
     }
 
     pub fn save_obj(&self, o: Object) -> SpaceResult<Hash> {
-        let bytes = o.to_msgpack();
+        let bytes = o.to_msgpack()?;
         let hash = Hash::digest_slice(&bytes)?;
         self.write_raw_object(hash, bytes)?;
         vlog!("space::save_obj: object hash={}", hash.to_string());
@@ -477,7 +478,9 @@ impl Space {
                 let (base, steps) = if let Some(base) = r.strip_suffix('^') {
                     (base, 1usize)
                 } else {
-                    let (base, n) = r.rsplit_once('~').unwrap();
+                    let Some((base, n)) = r.rsplit_once('~') else {
+                        return Err(format!("bad ancestry suffix in '{}'", r).into());
+                    };
                     let n = if n.is_empty() { 1 } else {
                         n.parse::<usize>().map_err(|_| format!("bad ancestry suffix in '{}'", r))?
                     };
@@ -723,7 +726,10 @@ impl Space {
     }
 
     fn get_table(&self) -> SpaceResult<toml::Table> {
-        let content = String::from_utf8(self.read_in_space("config")?.unwrap())?;
+        let content = String::from_utf8(
+            self.read_in_space("config")?
+                .ok_or("this space has no config file; it may be damaged")?,
+        )?;
         let table = toml::from_str(&content)?;
 
         return Ok(table);

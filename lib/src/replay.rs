@@ -260,7 +260,9 @@ impl Read for LazyFileReplay {
                         self.current_added_data = Some(data);
                     }
 
-                    let data = self.current_added_data.as_ref().unwrap();
+                    let data = self.current_added_data.as_ref().ok_or_else(|| {
+                        io::Error::other("a piece of this file wasn't loaded before reading it")
+                    })?;
                     let remaining_in_fragment = *len - self.offset_in_fragment;
                     let to_copy = std::cmp::min(remaining_in_fragment, buf.len() - bytes_read);
 
@@ -546,7 +548,7 @@ mod tests {
         
         // Test 1: Read from start (should get A's)
         let mut buf = vec![0u8; 5];
-        replay.read(&mut buf).unwrap();
+        assert_eq!(replay.read(&mut buf).unwrap(), buf.len());
         assert_eq!(&buf, b"AAAAA", "Initial read should get A's");
         assert_eq!(replay.logical_position, 5);
         
@@ -556,7 +558,7 @@ mod tests {
         
         // Read from position 12 (should get C's)
         let mut buf = vec![0u8; 3];
-        replay.read(&mut buf).unwrap();
+        assert_eq!(replay.read(&mut buf).unwrap(), buf.len());
         assert_eq!(&buf, b"CCC", "Read after forward seek should get C's");
         assert_eq!(replay.logical_position, 15);
         
@@ -566,7 +568,7 @@ mod tests {
         
         // Read from position 2 (should get A's again)
         let mut buf = vec![0u8; 4];
-        replay.read(&mut buf).unwrap();
+        assert_eq!(replay.read(&mut buf).unwrap(), buf.len());
         assert_eq!(&buf, b"AAAA", "Read after backward seek should get A's");
         assert_eq!(replay.logical_position, 6);
         
@@ -576,7 +578,7 @@ mod tests {
         
         // Read should get C's
         let mut buf = vec![0u8; 5];
-        replay.read(&mut buf).unwrap();
+        assert_eq!(replay.read(&mut buf).unwrap(), buf.len());
         assert_eq!(&buf, b"CCCCC", "Read from fragment boundary should get C's");
         
         // Test 5: Seek using SeekFrom::Current (relative seeking)
@@ -585,7 +587,7 @@ mod tests {
         assert_eq!(pos, 13, "Relative forward seek");
         
         let mut buf = vec![0u8; 2];
-        replay.read(&mut buf).unwrap();
+        assert_eq!(replay.read(&mut buf).unwrap(), buf.len());
         assert_eq!(&buf, b"CC", "Read after relative seek");
         
         // Test 6: Seek backward using SeekFrom::Current
@@ -593,7 +595,7 @@ mod tests {
         assert_eq!(pos, 10, "Relative backward seek");
         
         let mut buf = vec![0u8; 3];
-        replay.read(&mut buf).unwrap();
+        assert_eq!(replay.read(&mut buf).unwrap(), buf.len());
         assert_eq!(&buf, b"CCC", "Read after relative backward seek");
         
         // Test 7: Seek from end
@@ -601,7 +603,7 @@ mod tests {
         assert_eq!(pos, 15, "Seek from end");
         
         let mut buf = vec![0u8; 5];
-        replay.read(&mut buf).unwrap();
+        assert_eq!(replay.read(&mut buf).unwrap(), buf.len());
         assert_eq!(&buf, b"CCCCC", "Read after seek from end");
         
         // Test 8: Seek to end
@@ -615,19 +617,19 @@ mod tests {
         // Test 9: Multiple back-and-forth seeks
         replay.seek(SeekFrom::Start(0)).unwrap();
         let mut buf = vec![0u8; 2];
-        replay.read(&mut buf).unwrap();
+        assert_eq!(replay.read(&mut buf).unwrap(), buf.len());
         assert_eq!(&buf, b"AA");
         
         replay.seek(SeekFrom::Start(18)).unwrap();
-        replay.read(&mut buf).unwrap();
+        assert_eq!(replay.read(&mut buf).unwrap(), buf.len());
         assert_eq!(&buf, b"CC");
         
         replay.seek(SeekFrom::Start(5)).unwrap();
-        replay.read(&mut buf).unwrap();
+        assert_eq!(replay.read(&mut buf).unwrap(), buf.len());
         assert_eq!(&buf, b"AA");
         
         replay.seek(SeekFrom::Start(15)).unwrap();
-        replay.read(&mut buf).unwrap();
+        assert_eq!(replay.read(&mut buf).unwrap(), buf.len());
         assert_eq!(&buf, b"CC");
     }
 }

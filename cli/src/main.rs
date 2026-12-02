@@ -71,7 +71,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
         _ => {
             let cwd = std::env::current_dir()?;
-            let (metadata_dir, worktree) = lib::utils::find_duh_dir(cwd.to_str().unwrap())?;
+            let cwd = cwd.to_str().ok_or("the current folder's name isn't valid text")?;
+            let (metadata_dir, worktree) = lib::utils::find_duh_dir(cwd)?;
 
             lib::space::Space::open(lib::store::local(&metadata_dir)?, worktree)?
         }
@@ -90,7 +91,8 @@ fn run() -> Result<(), Box<dyn Error>> {
     };
 
     match &cli.command {
-        Commands::Init(_) => unreachable!(),
+        // Done above, before a space was opened.
+        Commands::Init(_) | Commands::Clone(_) => {}
         Commands::Stage(c) => {
             stage::stage(&mut space, c)?;
         }
@@ -142,7 +144,6 @@ fn run() -> Result<(), Box<dyn Error>> {
         Commands::Config(c) => {
             config::config(&space, c)?;
         }
-        Commands::Clone(_) => unreachable!(),
         Commands::Remote(c) => {
             remote::remote(&mut space, c)?;
         }

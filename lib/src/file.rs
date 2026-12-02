@@ -152,6 +152,7 @@ impl<'a> FileOps<'a> {
         let mut file_fragments: Vec<Hash> = Vec::new();
 
         for fragment_res in fragments {
+            let fragment_res = fragment_res?;
             if let Some(ref mut f) = event {
                 f(fragment_res.clone());
             }

@@ -364,10 +364,11 @@ impl<R: Read + Seek> DedupeFragIterator<R> {
 }
 
 impl<R: Read + Seek> Iterator for DedupeFragIterator<R> {
-    type Item = DiffFragment;
+    /// A fragment, or why the new file couldn't be read for one.
+    type Item = io::Result<DiffFragment>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        Some(match self.ops.pop_front()? {
+        Some(Ok(match self.ops.pop_front()? {
             EditOp::Deleted(len) => {
                 vlog!("dedup::next: yielding deleted {}", len);
                 DiffFragment::DELETED { len }
@@ -383,13 +384,20 @@ impl<R: Read + Seek> Iterator for DedupeFragIterator<R> {
                 } else {
                     len
                 };
-                self.new.seek(io::SeekFrom::Start(start as u64)).unwrap();
                 let mut body = vec![0u8; len];
-                self.new.read_exact(&mut body).unwrap();
+                if let Err(e) = self
+                    .new
+                    .seek(io::SeekFrom::Start(start as u64))
+                    .and_then(|_| self.new.read_exact(&mut body))
+                {
+                    // Nothing after this can be right; end here.
+                    self.ops.clear();
+                    return Some(Err(e));
+                }
                 vlog!("dedup::next: yielding added {}", len);
                 DiffFragment::ADDED { body }
             }
-        })
+        }))
     }
 }
 
@@ -439,7 +447,7 @@ mod tests {
         let mut cursor = 0usize;
         let mut unchanged = 0usize;
         for frag in frags {
-            match frag {
+            match frag.unwrap() {
                 DiffFragment::UNCHANGED { len } => {
                     out.extend_from_slice(&old[cursor..cursor + len]);
                     cursor += len;
@@ -567,7 +575,7 @@ mod tests {
             let mut out = Vec::new();
             let mut cursor = 0;
             for frag in frags {
-                match frag {
+                match frag.unwrap() {
                     DiffFragment::ADDED { body } => {
                         assert!(body.len() <= 7_000, "a piece of {} bytes", body.len());
                         out.extend_from_slice(&body);

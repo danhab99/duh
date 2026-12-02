@@ -136,7 +136,9 @@ pub fn collect_divergence<R: Read + Seek>(
         if n == 0 {
             break;
         }
-        let out = old_buf.pop_front().unwrap();
+        // Full by now, unless the window is 0 bytes: then there's nothing
+        // to index.
+        let Some(out) = old_buf.pop_front() else { break };
         old_buf.push_back(tmp[0]);
         // slide hash and record the position of the new window start
         rolling_old.roll(out, tmp[0]);
@@ -209,7 +211,10 @@ pub fn collect_divergence<R: Read + Seek>(
         }
 
         // buffer already full; slide it by one
-        let out = new_buf.pop_front().unwrap();
+        // Full by now, unless the window is 0 bytes.
+        let Some(out) = new_buf.pop_front() else {
+            return Err("can't compare files with a window of 0 bytes".into());
+        };
         new_buf.push_back(tmp[0]);
         rolling_new.roll(out, tmp[0]);
 
