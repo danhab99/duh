@@ -21,6 +21,16 @@ codegen-units = 1   # Reduce number of codegen units to increase optimizations
 panic = 'abort'     # Abort on panic
 strip = true
 
+# duh reports every failure as an error; it doesn't panic. `nix flake check`
+# builds this crate with clippy and fails on any of these outside tests.
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+
 # reqsign-google 3.0.4 with its tokio timer made optional (the timeout on
 # executable-sourced Google credentials), so GCS needs no runtime. A local
 # ref for now.

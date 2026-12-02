@@ -18,6 +18,8 @@
   rustcOpts ? [ ],
   # Per-crate fixes, merged over nixpkgs' defaultCrateOverrides.
   crateOverrides ? { },
+  # A different compiler for some crates, by crate name.
+  compilers ? { },
 }:
 
 let
@@ -81,7 +83,7 @@ pkgs.callPackage cargoNix {
         fi
       '';
       baseWithRust = args: base (args // {
-        inherit rust;
+        rust = compilers.${args.crateName or ""} or rust;
         buildInputs = (args.buildInputs or [ ]) ++ mingwInputs;
         postInstall = (args.postInstall or "") + keepNativeLibs;
       }

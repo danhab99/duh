@@ -4,4 +4,7 @@
 
 pub mod api;
 mod core;
+// flutter_rust_bridge's generated glue, remade by its codegen; its own
+// panics are its business, not duh's.
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::unimplemented, clippy::todo)]
 mod frb_generated;

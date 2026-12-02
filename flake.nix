@@ -143,6 +143,21 @@
           pubspec = ./studio/pubspec.yaml;
         };
 
+        # The same nightly with clippy, which only the panic check uses.
+        clippyToolchain = pkgs.rust-bin.nightly.latest.minimal.override {
+          extensions = [ "clippy" ];
+        };
+        panicFree = import ./nix/panic-free.nix {
+          inherit pkgs crates;
+          toolchain = buildToolchain;
+          clippy = clippyToolchain;
+          members = [
+            { dir = ./lib; crate = "lib"; }
+            { dir = ./cli; crate = "duh"; }
+            { dir = ./studio/native; crate = "duh_studio_native"; }
+          ];
+        };
+
         cratesInSync = import ./nix/crates-in-sync.nix {
           inherit pkgs crates;
           dirs = [ ./cli ./lib ./studio/native ./studio/windows/launcher ];
@@ -154,7 +169,7 @@
         # up in it).
         mkDuh = cratePkgs: toolchain: extra: pkgs.runCommand "duh-${version}" ({
           binary = (cliCrates cratePkgs toolchain).rootCrate.build;
-          checks = [ cliBans duhTests cratesInSync versions ];
+          checks = [ cliBans duhTests cratesInSync versions panicFree ];
           meta = with pkgs.lib; {
             description = "deduplicative update helper";
             homepage = "https://github.com/danhab99/duh";
@@ -454,7 +469,7 @@
         };
 
         checks = {
-          inherit duh demo studioTest studioLockInSync studioSmoke cratesInSync versions;
+          inherit duh demo studioTest studioLockInSync studioSmoke cratesInSync versions panicFree;
         } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           inherit studioWindowsSmoke;
         };
