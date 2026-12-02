@@ -43,11 +43,11 @@ studio-codegen:
 studio-test:
     cd studio/native && nix develop ../..#studio --command cargo test
     cd studio/native && nix develop ../..#studio --command cargo build
-    cd studio && nix develop ..#studio --command flutter test
+    cd studio && nix develop ..#studio --command flutter test --no-pub
 
 # Render duh Studio's main screens to studio/test_screens/out/*.png.
 studio-screens:
-    cd studio && nix develop ..#studio --command bash -c 'flutter test --update-goldens --dart-define=ICONS=$(dirname $(dirname $(readlink -f $(which flutter))))/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf test_screens/screens_test.dart'
+    cd studio && nix develop ..#studio --command bash -c 'flutter test --no-pub --update-goldens --dart-define=ICONS=$(dirname $(dirname $(readlink -f $(which flutter))))/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf test_screens/screens_test.dart'
 
 # Render the screens with Nix and copy them into docs/images, for the
 # README and the guides. Commit the result.

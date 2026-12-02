@@ -47,6 +47,32 @@
             base != "target" && base != ".git" && base != "result";
         };
 
+        # Every crate any of duh's lockfiles names, fetched by Nix from the
+        # checksums in those lockfiles, in one folder.
+        cargoVendor = pkgs.symlinkJoin {
+          name = "duh-cargo-vendor";
+          paths = map (lockFile: pkgs.rustPlatform.importCargoLock { inherit lockFile; }) [
+            ./cli/Cargo.lock
+            ./lib/Cargo.lock
+            ./studio/native/Cargo.lock
+            ./studio/windows/launcher/Cargo.lock
+          ];
+        };
+        # The dev shells' CARGO_HOME: cargo works offline and takes every
+        # crate from Nix's folder above, so it never talks to crates.io.
+        # Cargo resolves nothing here: a crate missing from the
+        # folder is an error, not a download.
+        cargoHome = pkgs.writeTextDir "config.toml" ''
+          [net]
+          offline = true
+
+          [source.crates-io]
+          replace-with = "nix"
+
+          [source.nix]
+          directory = "${cargoVendor}"
+        '';
+
         # The CLI, built by any Rust platform: the pinned toolchain for the
         # package and its tests, nixpkgs' own for static and cross builds.
         mkDuh = rustPlatform: extra: rustPlatform.buildRustPackage ({
@@ -152,6 +178,21 @@
             runHook postInstall
           '';
         };
+
+        # Studio's .dart_tool, as Nix's Flutter builds set it up: the package
+        # list (every package a store path Nix fetched from pubspec.lock) and
+        # the package graph Flutter reads beside it. The studio dev shell
+        # installs these, so Flutter there never needs pub.
+        studioDartTool = pkgs.runCommand "duh-studio-dart-tool" {
+          nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pyyaml ])) ];
+        } ''
+          mkdir -p .dart_tool $out
+          cp ${./studio/pubspec.yaml} pubspec.yaml
+          cp ${studio.packageConfig} .dart_tool/package_config.json
+          python3 ${pkgs.path}/pkgs/build-support/dart/pub2nix/package-graph.py \
+            > .dart_tool/package_graph.json
+          cp .dart_tool/*.json $out/
+        '';
 
         # duh Studio, the desktop app: `nix run .#studio`.
         studio = pkgs.flutter.buildFlutterApplication {
@@ -287,6 +328,7 @@
             ];
 
             RUST_SRC_PATH = "${rustToolchain}/lib/rustlib/src/rust/library";
+            CARGO_HOME = cargoHome;
           };
 
           # What demo.sh needs, with the Nix-built duh.
@@ -296,14 +338,28 @@
 
           # Working on duh Studio: Flutter, the bridge codegen (pinned to
           # match the flutter_rust_bridge crate and Dart package) and Rust.
+          # Crates and Dart packages both come from Nix: cargo through
+          # CARGO_HOME, Flutter through the .dart_tool above, which entering
+          # the shell installs. Run Flutter with --no-pub so it uses them.
           studio = pkgs.mkShell {
             buildInputs = with pkgs; [
               flutter
               flutter_rust_bridge_codegen
+              cargo-expand  # the codegen reads the crate through it
               rustToolchain
               pkg-config
               just
+              yq
             ];
+            CARGO_HOME = cargoHome;
+            DUH_DART_TOOL = studioDartTool;
+            shellHook = ''
+              root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+              if [ -f "$root/studio/pubspec.yaml" ]; then
+                mkdir -p "$root/studio/.dart_tool"
+                install -m644 "$DUH_DART_TOOL"/*.json "$root/studio/.dart_tool/"
+              fi
+            '';
           };
         };
 

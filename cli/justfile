@@ -1,5 +1,8 @@
 import '../justfile'
 
+# cargo from the dev shell: offline, every crate from Nix.
+cargo := "nix develop ..# --command cargo"
+
 
 generate-large-random-files:
     mkdir -p notes
@@ -9,19 +12,19 @@ generate-large-random-files:
     head -c 100M </dev/urandom >notes/d.txt
 
 debug: 
-    cargo build
+    {{ cargo }} build
 
     -rm -rf notes
     mkdir -p notes
-    cd notes && cargo run -- init
+    cd notes && {{ cargo }} run -- init
 
     just generate-large-random-files
 
     cd notes && cat a.txt b.txt d.txt > file
 
-    cd notes && cargo run -- stage file
-    cd notes && cargo run -- commit -m "initial commit"
+    cd notes && {{ cargo }} run -- stage file
+    cd notes && {{ cargo }} run -- commit -m "initial commit"
 
     cd notes && cat a.txt b.txt c.txt d.txt > file
 
-    cd notes && DUH_VERBOSE=1 rust-gdb --args ../target/debug/duh stage file
+    cd notes && DUH_VERBOSE=1 nix develop ..# --command rust-gdb --args ../target/debug/duh stage file
