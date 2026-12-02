@@ -60,10 +60,6 @@ studio:
 studio-test:
     nix build .#checks.x86_64-linux.studioTest --no-link -L
 
-# Remake studio/pubspec.lock.json (what Nix reads) from studio/pubspec.lock.
-studio-lock:
-    cd studio && nix develop ..#studio --command bash -c 'yq . pubspec.lock > pubspec.lock.json'
-
 # Render duh Studio's main screens to studio/test_screens/out/*.png.
 studio-screens:
     cd studio && nix develop ..#studio --command bash -c 'flutter test --no-pub --update-goldens --dart-define=ICONS=$(dirname $(dirname $(readlink -f $(which flutter))))/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf test_screens/screens_test.dart'

@@ -13,7 +13,7 @@
 #   4. duh's engine, cross-compiled from Rust as a DLL.
 #
 # The launcher then packs the whole folder into one .exe.
-{ pkgs, version, studioSrc, studioScaffold, crates, studioCrates, launcherCargoNix, toolchain }:
+{ pkgs, version, studioSrc, studioScaffold, studioPubspecLock, crates, studioCrates, launcherCargoNix, toolchain }:
 let
   inherit (pkgs) lib;
   flutter = pkgs.flutter;
@@ -50,7 +50,7 @@ let
     pname = "duh-studio-windows-kernel";
     inherit version;
     src = studioSrc;
-    pubspecLock = lib.importJSON ../studio/pubspec.lock.json;
+    pubspecLock = studioPubspecLock;
     # With Flutter's Windows runner in place (from the scaffold) and Windows
     # turned on, Flutter writes the plugin registrant for duh's packages as
     # it builds; the runner below compiles it. Not --no-pub for that reason;

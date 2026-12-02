@@ -71,9 +71,8 @@ pub.dev, and you run it on purpose, outside the dev shells:
   makes the crate graph it builds from (`Cargo.nix`) from the lock file
   each time, so there's nothing else to update.
 - **A Dart package:** edit `studio/pubspec.yaml`, re-lock it with
-  `nix shell nixpkgs#flutter -c flutter pub get` in `studio/`, then
-  `just studio-lock` to remake `pubspec.lock.json`, the copy Nix reads.
-  Commit both. `nix flake check` fails if they don't match.
+  `nix shell nixpkgs#flutter -c flutter pub get` in `studio/`, and commit
+  `pubspec.lock`. Nix reads it from there.
 
 After either step, Nix fetches the new versions the next time you build
 or enter a shell.
