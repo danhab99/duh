@@ -3024,7 +3024,7 @@ rec {
       };
       "lib" = rec {
         crateName = "lib";
-        version = "0.1.0";
+        version = "0.3.1";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };
         dependencies = [

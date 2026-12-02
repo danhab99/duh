@@ -13,7 +13,7 @@
 #   4. duh's engine, cross-compiled from Rust as a DLL.
 #
 # The launcher then packs the whole folder into one .exe.
-{ pkgs, studioSrc, crates, studioCrates }:
+{ pkgs, version, studioSrc, crates, studioCrates }:
 let
   inherit (pkgs) lib;
   flutter = pkgs.flutter;
@@ -26,6 +26,11 @@ let
   };
 
   # Flutter's Windows engine, matching the Flutter that builds the Dart code.
+  # The .exe's version resource, from duh's version.
+  major = lib.versions.major version;
+  minor = lib.versions.minor version;
+  patch = lib.versions.patch version;
+
   engineVersion = flutter.engineVersion;
   # Each zip is unpacked without the parts the build doesn't use (the
   # engine's 250 MB of debug symbols, the test runner).
@@ -46,7 +51,7 @@ let
   # 1. Dart → kernel, and the app's assets (fonts, shaders, manifest).
   kernel = flutter.buildFlutterApplication {
     pname = "duh-studio-windows-kernel";
-    version = "0.1.0";
+    inherit version;
     src = studioSrc;
     pubspecLock = lib.importJSON ../studio/pubspec.lock.json;
     buildPhase = ''
@@ -100,7 +105,7 @@ let
   '';
   runner = win.stdenv.mkDerivation {
     pname = "duh-studio-windows-runner";
-    version = "0.1.0";
+    inherit version;
     src = ../studio/windows;
     buildPhase = ''
       mkdir -p runner/resources
@@ -113,9 +118,9 @@ let
         $W/core_implementations.cc $W/standard_codec.cc \
         $W/flutter_engine.cc $W/flutter_view_controller.cc \
         -c
-      (cd runner && $WINDRES -I. -DFLUTTER_VERSION='\"0.1.0\"' \
-        -DFLUTTER_VERSION_MAJOR=0 -DFLUTTER_VERSION_MINOR=1 \
-        -DFLUTTER_VERSION_PATCH=0 -DFLUTTER_VERSION_BUILD=1 \
+      (cd runner && $WINDRES -I. -DFLUTTER_VERSION='\"${version}\"' \
+        -DFLUTTER_VERSION_MAJOR=${major} -DFLUTTER_VERSION_MINOR=${minor} \
+        -DFLUTTER_VERSION_PATCH=${patch} -DFLUTTER_VERSION_BUILD=1 \
         Runner.rc -O coff -o ../runner.res.o)
       $CXX -municode -mwindows -static -static-libgcc -static-libstdc++ \
         *.o -o duh_studio.exe \
@@ -129,7 +134,7 @@ let
   };
 
   # 4. duh's engine as a DLL.
-  native = pkgs.runCommand "duh-studio-native-windows-0.1.0" { } ''
+  native = pkgs.runCommand "duh-studio-native-windows-${version}" { } ''
     mkdir -p $out/bin
     cp ${(studioCrates win toolchain).rootCrate.build.lib}/lib/duh_studio_native-*.dll \
       $out/bin/duh_studio_native.dll

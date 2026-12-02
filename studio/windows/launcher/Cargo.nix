@@ -95,7 +95,7 @@ rec {
     crates = {
       "duh-studio-launcher" = rec {
         crateName = "duh-studio-launcher";
-        version = "0.1.0";
+        version = "0.3.1";
         edition = "2021";
         crateBin = [
           {

@@ -24,6 +24,12 @@
           inherit system overlays;
         };
 
+        # duh's version: the command line's and duh Studio's, one semver for
+        # both. Every Cargo.toml and studio/pubspec.yaml state it too, and
+        # `checks.versions` fails until they agree; the built CLI and app
+        # are checked to report it.
+        version = "0.3.1";
+
         # One toolchain (pinned by flake.lock) for both the package and the dev shell.
         rustToolchain = pkgs.rust-bin.nightly.latest.default.override {
           extensions = [ "rust-src" "rustfmt" "clippy" ];
@@ -52,7 +58,7 @@
         # build's (same store paths, already built), but the binary is linked
         # without LTO and compiled in parallel. Rebuilding after an edit to
         # lib takes seconds instead of minutes; don't ship it.
-        duhDev = pkgs.runCommand "duh-dev-${cliToml.package.version}" {
+        duhDev = pkgs.runCommand "duh-dev-${version}" {
           binary = (cliCratesWith pkgs buildToolchain [ "-C codegen-units=16" ]).rootCrate.build;
           meta.mainProgram = "duh";
         } ''
@@ -76,7 +82,7 @@
         };
         # The library, under the name the app loads (buildRustCrate adds a
         # hash to the file name).
-        studioNative = pkgs.runCommand "duh-studio-native-0.1.0" { } ''
+        studioNative = pkgs.runCommand "duh-studio-native-${version}" { } ''
           mkdir -p $out/lib
           cp ${(studioCrates pkgs buildToolchain).rootCrate.build.lib}/lib/libduh_studio_native-*.so \
             $out/lib/libduh_studio_native.so
@@ -131,20 +137,24 @@
           lib-doctests = libDoctests;
         };
 
+        versions = import ./nix/versions.nix {
+          inherit pkgs crates version;
+          cargoDirs = [ ./cli ./lib ./studio/native ./studio/windows/launcher ];
+          pubspec = ./studio/pubspec.yaml;
+        };
+
         cratesInSync = import ./nix/crates-in-sync.nix {
           inherit pkgs crates;
           dirs = [ ./cli ./lib ./studio/native ./studio/windows/launcher ];
         };
 
-        cliToml = builtins.fromTOML (builtins.readFile ./cli/Cargo.toml);
-
         # The CLI as a package: the binary, from the crate graph, once lib's
         # and the CLI's tests and the runtime ban have passed (they're built
         # once and shared by every platform's package; nothing of them ends
         # up in it).
-        mkDuh = cratePkgs: toolchain: extra: pkgs.runCommand "duh-${cliToml.package.version}" ({
+        mkDuh = cratePkgs: toolchain: extra: pkgs.runCommand "duh-${version}" ({
           binary = (cliCrates cratePkgs toolchain).rootCrate.build;
-          checks = [ cliBans duhTests cratesInSync ];
+          checks = [ cliBans duhTests cratesInSync versions ];
           meta = with pkgs.lib; {
             description = "deduplicative update helper";
             homepage = "https://github.com/danhab99/duh";
@@ -166,6 +176,8 @@
         duh = mkDuh pkgs buildToolchain {
           nativeBuildInputs = [ pkgs.installShellFiles ];
           postInstall = ''
+            reported=$("$out/bin/duh" --version)
+            [ "$reported" = "duh ${version}" ] || { echo "duh reports \"$reported\", not ${version}" >&2; exit 1; }
             "$out/bin/duh" __man man
             installManPage man/*.1
           '';
@@ -252,7 +264,7 @@
         # `just docs-screens` copies them into docs/images.
         screens = pkgs.flutter.buildFlutterApplication {
           pname = "duh-studio-screens";
-          version = "0.1.0";
+          inherit version;
           src = studioSrc;
           pubspecLock = pkgs.lib.importJSON ./studio/pubspec.lock.json;
           buildPhase = ''
@@ -275,7 +287,7 @@
         # built above).
         studioTest = pkgs.flutter.buildFlutterApplication {
           pname = "duh-studio-test";
-          version = "0.1.0";
+          inherit version;
           src = studioSrc;
           pubspecLock = pkgs.lib.importJSON ./studio/pubspec.lock.json;
           buildPhase = ''
@@ -325,7 +337,7 @@
         # duh Studio, the desktop app: `nix run .#studio`.
         studio = pkgs.flutter.buildFlutterApplication {
           pname = "duh-studio";
-          version = "0.1.0";
+          inherit version;
           src = studioSrc;
           pubspecLock = pkgs.lib.importJSON ./studio/pubspec.lock.json;
           # Nix wrote the package config from pubspec.lock.json, one
@@ -366,7 +378,7 @@
           export LIBGL_ALWAYS_SOFTWARE=1
           export LD_LIBRARY_PATH=${pkgs.libglvnd}/lib
           timeout 180 xvfb-run -a ${studio}/bin/duh_studio --smoke | tee $out
-          grep -q "engine" $out
+          grep -qx "duh Studio: engine ${version}" $out || { echo "expected engine ${version}" >&2; cat $out; exit 1; }
         '';
 
         # The Windows .exe starts under Wine and reaches duh's engine.
@@ -376,7 +388,7 @@
           export HOME=$PWD WINEPREFIX=$PWD/wine WINEDLLOVERRIDES="mscoree,mshtml="
           timeout 300 xvfb-run -a wine ${studioWindows.exe} --smoke > log 2>&1 || true
           grep "duh Studio" log | tee $out
-          grep -q "engine" $out || { cat log; exit 1; }
+          grep -qx "duh Studio: engine ${version}" $out || { echo "expected engine ${version}" >&2; cat log; exit 1; }
         '';
 
         # duh Studio as one file for any Linux. Nix builds its OpenGL against
@@ -396,7 +408,7 @@
 
         # duh Studio for Windows, as one .exe, built here (see the file).
         studioWindows = import ./nix/studio-windows.nix {
-          inherit pkgs studioSrc crates studioCrates;
+          inherit pkgs version studioSrc crates studioCrates;
         };
 
         # Everything a release ships, in one folder. CI builds this and
@@ -442,7 +454,7 @@
         };
 
         checks = {
-          inherit duh demo studioTest studioLockInSync studioSmoke cratesInSync;
+          inherit duh demo studioTest studioLockInSync studioSmoke cratesInSync versions;
         } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           inherit studioWindowsSmoke;
         };
@@ -510,7 +522,7 @@
           default = self.apps.${system}.duh;
         };
 
-        version = cliToml.package.version;
+        inherit version;
       }
     );
 }

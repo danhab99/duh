@@ -1510,7 +1510,7 @@ rec {
       };
       "duh_studio_native" = rec {
         crateName = "duh_studio_native";
-        version = "0.1.0";
+        version = "0.3.1";
         edition = "2021";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };type = [ "cdylib" "rlib" ];
         dependencies = [
@@ -3624,7 +3624,7 @@ rec {
       };
       "lib" = rec {
         crateName = "lib";
-        version = "0.1.0";
+        version = "0.3.1";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ../../lib; };
         dependencies = [
