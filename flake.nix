@@ -52,6 +52,54 @@
         };
         duhByCrate = (cliCrates pkgs buildToolchain).rootCrate.build;
 
+        # The runtime ban (deny.toml), checked on the CLI's crate graph for
+        # every platform it lists.
+        cliBans = import ./nix/bans.nix {
+          inherit pkgs;
+          denyToml = ./deny.toml;
+          cratesFor = cratePkgs: crates { pkgs = cratePkgs; cargoNix = ./cli/Cargo.nix; };
+        };
+
+        # lib's and the command line's tests, each built with its test
+        # harness and run. Tests unwind (as with cargo's test profile), so
+        # these crates are built with default flags, the same for both.
+        testsOf = cargoNix: (crates {
+          inherit pkgs cargoNix;
+          toolchain = buildToolchain;
+        }).rootCrate.build.override { runTests = true; };
+        # lib's documentation examples, compiled against the built lib as
+        # `cargo test` would: rustdoc --test, with lib and its dependencies.
+        libDoctests =
+          let
+            built = (crates {
+              inherit pkgs;
+              cargoNix = ./lib/Cargo.nix;
+              toolchain = buildToolchain;
+            }).rootCrate.build;
+          in
+          pkgs.runCommand "duh-lib-doctests" {
+            nativeBuildInputs = [ buildToolchain pkgs.stdenv.cc ];
+            libs = map (d: "${d.lib}/lib") ([ built ] ++ built.completeDeps);
+          } ''
+            mkdir deps
+            for d in $libs; do ln -sf "$d"/*.rlib "$d"/*.so deps/ 2>/dev/null || true; done
+            externs=()
+            for d in ${pkgs.lib.concatMapStringsSep " " (d: "${d.lib}/lib") ([ built ] ++ built.dependencies)}; do
+              for f in "$d"/*.rlib "$d"/*.so; do
+                [ -e "$f" ] || continue
+                n=$(basename "$f"); n=''${n#lib}; n=''${n%-*}
+                externs+=(--extern "$n=$f")
+              done
+            done
+            rustdoc --test ${./lib}/src/lib.rs --crate-name lib --edition 2024 \
+              -L dependency=deps "''${externs[@]}" | tee $out
+          '';
+        duhTests = pkgs.linkFarm "duh-tests" {
+          lib = testsOf ./lib/Cargo.nix;
+          cli = testsOf ./cli/Cargo.nix;
+          lib-doctests = libDoctests;
+        };
+
         cliToml = builtins.fromTOML (builtins.readFile ./cli/Cargo.toml);
 
         # The git repos every Rust build of duh depends on (see
@@ -398,7 +446,7 @@
       in
       {
         packages = {
-          inherit duhByCrate;
+          inherit duhByCrate duhTests cliBans;
           inherit duh studio screens;
           default = duh;
         } // pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
@@ -420,6 +468,7 @@
           default = with pkgs; mkShell {
             buildInputs = [
               cargo-machete
+              crate2nix  # turns a lockfile into Cargo.nix: `just nix-crates`
               gdb
               just
               pkg-config
