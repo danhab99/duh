@@ -284,7 +284,7 @@ const NOT_FILESYSTEMS: &[&str] = &[
 ];
 
 /// Places duh used to reach whose opendal backends were removed upstream.
-const GONE: &[&str] = &["icloud", "supabase"];
+const GONE: &[&str] = &["icloud"];
 
 /// The HDFS namenode's native RPC ports. WebHDFS, which duh speaks, is on
 /// the namenode's HTTP port instead.
@@ -390,6 +390,8 @@ fn backend_for(name: &str, url: &str) -> SpaceResult<String> {
     let scheme = match name.as_str() {
         "https" => "http",
         "hdfs" => "webhdfs",
+        // Supabase Storage speaks S3 (see remote_pairs).
+        "supabase" => "s3",
         other => other,
     };
     if backends().contains(scheme) {
@@ -417,6 +419,26 @@ fn remote_pairs(parsed: &url::Url, url: &str) -> SpaceResult<(String, Vec<(Strin
     let scheme = backend_for(parsed.scheme(), url)?;
     let is_hdfs = parsed.scheme() == "hdfs";
     let mut pairs: Vec<(String, String)> = Vec::new();
+
+    // supabase://<project>.supabase.co/<bucket>/<path> is Supabase
+    // Storage's S3 endpoint; its S3 access keys and the project's region
+    // come as options.
+    if parsed.scheme() == "supabase" {
+        let host = parsed.host_str().ok_or_else(|| format!("'{}' needs the project's host", url))?;
+        let mut segments = parsed.path().trim_start_matches('/').splitn(2, '/');
+        let bucket = segments.next().filter(|b| !b.is_empty()).ok_or_else(|| {
+            format!("'{}' needs a bucket: supabase://<project>.supabase.co/<bucket>/<path>", url)
+        })?;
+        upsert(&mut pairs, "endpoint", format!("https://{}/storage/v1/s3", host));
+        upsert(&mut pairs, "bucket", bucket.to_string());
+        if let Some(root) = segments.next().filter(|r| !r.is_empty()) {
+            upsert(&mut pairs, "root", format!("/{}", root));
+        }
+        for (k, v) in parsed.query_pairs() {
+            upsert(&mut pairs, &k, v.into_owned());
+        }
+        return Ok((scheme, pairs));
+    }
 
     if let Some(host) = parsed.host_str() {
         if host_is_bucket(&scheme) {
@@ -524,6 +546,18 @@ mod tests {
 
         let err = config_for_url("hdfs://namenode:8020/x", &[]).unwrap_err().to_string();
         assert!(err.contains("WebHDFS"), "{}", err);
+    }
+
+    #[test]
+    fn supabase_is_its_s3_endpoint() {
+        let (scheme, pairs) =
+            config_for_url("supabase://abc.supabase.co/assets/game/v1?region=eu-west-2", &[]).unwrap();
+        assert_eq!(scheme, "s3");
+        assert!(pairs.contains(&("endpoint".into(), "https://abc.supabase.co/storage/v1/s3".into())), "{:?}", pairs);
+        assert!(pairs.contains(&("bucket".into(), "assets".into())));
+        assert!(pairs.contains(&("root".into(), "/game/v1".into())));
+        assert!(pairs.contains(&("region".into(), "eu-west-2".into())));
+        assert!(config_for_url("supabase://abc.supabase.co/", &[]).is_err());
     }
 
     #[test]
