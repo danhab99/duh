@@ -58,6 +58,8 @@ let
     pubspecLock = studioPubspecLock;
     # Only for what it leaves out: the "linux" build brings in GTK.
     targetFlutterPlatform = "web";
+    # Flutter's tool asks which macOS it's on (sw_vers).
+    nativeBuildInputs = pkgs.lib.optional pkgs.stdenv.isDarwin pkgs.darwin.DarwinTools;
     buildPhase = ''
       runHook preBuild
     '' + pkgs.lib.optionalString (pkgs.stdenv.hostPlatform.system == "aarch64-darwin") ''
