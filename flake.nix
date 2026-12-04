@@ -534,6 +534,8 @@
             "--unset GBM_BACKEND"
             "--set GBM_BACKENDS_PATH ${pkgs.mesa}/lib/gbm"
             "--unset VK_ICD_FILENAMES"
+            # Nor the add-ons a system registers for every Vulkan program.
+            "--set VK_LOADER_LAYERS_DISABLE ${pkgs.lib.escapeShellArg "~implicit~"}"
             "--set VK_DRIVER_FILES ${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.${pkgs.stdenv.hostPlatform.parsed.cpu.name}.json"
             # Where OpenGL on X11 (GLX) finds that Mesa.
             "--prefix LD_LIBRARY_PATH : ${pkgs.mesa}/lib"
