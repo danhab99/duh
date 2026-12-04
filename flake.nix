@@ -576,6 +576,49 @@
           fi
         '';
 
+        # Studio starts on a system newer than this flake. There, the machine's
+        # graphics driver needs libraries Studio's can't give it, and its
+        # /etc/fonts has settings Studio's fontconfig doesn't know. 0.3.3
+        # crashed on one. The sandbox can't have such a system, so PRoot shows
+        # the app one: a driver that can't be loaded, at the paths NixOS uses.
+        studioNewerSystem = pkgs.runCommandCC "duh-studio-newer-system" {
+          nativeBuildInputs = [ pkgs.xvfb-run pkgs.proot ];
+        } ''
+          export HOME=$PWD
+          mkdir -p driver/lib/gbm driver/share/glvnd/egl_vendor.d fonts/conf.d
+          echo 'int newer(void) { return 1; }' > newer.c
+          $CC -shared -fPIC newer.c -o libnewer.so
+          echo 'int newer(void); int driver(void) { return newer(); }' > driver.c
+          $CC -shared -fPIC driver.c -L. -lnewer -o driver/lib/libEGL_mesa.so.0
+          rm libnewer.so
+          cp driver/lib/libEGL_mesa.so.0 driver/lib/libGLX_mesa.so.0
+          cp driver/lib/libEGL_mesa.so.0 driver/lib/gbm/dri_gbm.so
+          echo '{"file_format_version": "1.0.0", "ICD": {"library_path": "/run/opengl-driver/lib/libEGL_mesa.so.0"}}' \
+            > driver/share/glvnd/egl_vendor.d/50_mesa.json
+          echo '<fontconfig><include>/etc/fonts/conf.d</include></fontconfig>' > fonts/fonts.conf
+          echo '<fontconfig><match><edit name="family"><const>newer</const></edit></match></fontconfig>' \
+            > fonts/conf.d/48-newer.conf
+
+          cat > app <<EOF
+          #!${pkgs.runtimeShell}
+          unset LIBGL_DRIVERS_PATH __EGL_VENDOR_LIBRARY_DIRS LD_LIBRARY_PATH
+          export FLUTTER_LINUX_RENDERER=opengl
+          exec proot -b $PWD/driver:/run/opengl-driver -b $PWD/fonts:/etc/fonts ${studio}/bin/duh-studio --smoke
+          EOF
+          chmod +x app
+          # Only the X server is given Mesa here.
+          LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri \
+          __EGL_VENDOR_LIBRARY_DIRS=${pkgs.mesa}/share/glvnd/egl_vendor.d \
+          LD_LIBRARY_PATH=${pkgs.mesa}/lib \
+            timeout 180 xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" ./app > log 2>&1 || { cat log >&2; exit 1; }
+          cat log
+          grep -qx "duh Studio: engine ${version}" log
+          if grep -E "Failed to create OpenGL context|Could not make the context current|Fontconfig" log; then
+            echo "duh Studio used the machine's graphics driver or font settings" >&2; exit 1
+          fi
+          cp log $out
+        '';
+
         # The Windows .exe starts under Wine and reaches duh's engine.
         studioWindowsSmoke = pkgs.runCommand "duh-studio-windows-smoke" {
           nativeBuildInputs = [ pkgs.wine64 pkgs.xvfb-run pkgs.coreutils ];
@@ -665,7 +708,7 @@
         checks = {
           inherit duh demo versions panicFree;
         } // pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
-          inherit studioTest studioSmoke;
+          inherit studioTest studioSmoke studioNewerSystem;
         } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           inherit studioWindowsSmoke;
         };
