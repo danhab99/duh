@@ -256,8 +256,8 @@ Found along the way, fixed as part of the move:
   bridge crate (`crate-type = ["cdylib"]`, depends on `../../lib`), a member
   of the repository's Cargo workspace with lib and the CLI: one
   `Cargo.lock`, and cargo builds into the root `target/`.
-- **Rust side**: built like the CLI, one derivation per crate from the root
-  `Cargo.nix` (nixpkgs' `buildRustCrate`; cargo doesn't run), no cargokit.
+- **Rust side**: built like the CLI, one derivation per crate from a
+  `Cargo.nix` made at build time (nixpkgs' `buildRustCrate`; cargo doesn't run), no cargokit.
   Like the CLI it's built with panic=abort (duh reports errors instead of
   panicking), so it links the very same lib build as the CLI; the library
   itself gets thin LTO and is stripped.
@@ -276,9 +276,14 @@ Found along the way, fixed as part of the move:
   it at start.
 - **One command**: `nix run .#studio`, or `nix run github:danhab99/duh#studio`
   from anywhere. `nix flake check` builds it too.
-- **Platforms**: Linux first; this is what Nix builds and what you use.
-  Flutter can target macOS and Windows later, but packaging those is out of
-  scope for this plan.
+- **Platforms**: Linux (x86_64 and ARM), Windows, and macOS on Apple silicon,
+  all built by Nix. Linux is also an AppImage, Windows one `.exe` made on Linux
+  (`nix/studio-windows.nix`), and macOS an `.app` made on a Mac without Xcode
+  (`nix/studio-macos.nix`). macOS is experimental: nobody working on duh has one.
+- **Nothing from the machine**: on Linux Studio brings its own graphics driver
+  (Mesa) and font settings. The machine's can be newer than Studio can load.
+  NVIDIA's driver can't be brought along, so there Flutter draws without OpenGL.
+- **Version**: `flake.nix` states it; the builds put it into the app.
 
 ## 7. Testing
 
@@ -318,7 +323,7 @@ Not done yet, roughly in order of value:
 - "Get a copy" from cloud storage with credentials: the welcome dialog only
   takes a folder or URL; credentials can be given when adding a place.
 - Image previews, and the preview thumbnail inside `.FCStd` files.
-- macOS and Windows packaging (Linux only, via Nix).
+- Someone using the macOS app on a real Mac.
 
 ### Phase 0: prove the toolchain (small)
 - [x] `studio/` skeleton app and `studio/native` crate exposing one function (`engine_version()`)
@@ -355,7 +360,7 @@ Not done yet, roughly in order of value:
 
 ### Phase 4: polish and proof (small)
 - [x] Headless smoke test in `nix flake check`
-- [ ] README: screenshots, `nix run .#studio`
+- [x] README: screenshots, `nix run .#studio`
 - [ ] Final pass with you on look and wording
 
 ### Size and tokens
