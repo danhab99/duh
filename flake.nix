@@ -344,7 +344,7 @@
           name = "duh-studio-own-source";
           filter = path: type:
             let base = builtins.baseNameOf path; in
-            !(builtins.elem base [ "target" "build" ".dart_tool" "native" ])
+            !(builtins.elem base [ "target" "build" ".dart_tool" "native" "macos-runner" ])
             # Rendered screens, which `screens` below makes.
             && !(base == "out" && builtins.baseNameOf (builtins.dirOf path) == "test_screens");
         };
@@ -425,7 +425,15 @@
         '';
 
         # duh Studio, the desktop app: `nix run .#studio`.
-        studio = pkgs.flutter.buildFlutterApplication {
+        studio = if pkgs.stdenv.isDarwin then studioMacos.package else studioLinux;
+
+        # For macOS, as an .app, built on a Mac (see the file).
+        studioMacos = import ./nix/studio-macos.nix {
+          inherit pkgs version studioSrc studioPubspecLock studioCrates;
+          toolchain = buildToolchain;
+        };
+
+        studioLinux = pkgs.flutter.buildFlutterApplication {
           pname = "duh-studio";
           inherit version;
           src = studioSrc;

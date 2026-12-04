@@ -47,11 +47,11 @@ let
         # Run from the bridge crate, as `cargo expand --lib`.
         mkdir -p "$TMPDIR/deps"
         for d in ${lib.concatMapStringsSep " " libsOf deps}; do
-          ln -sf "$d"/*.rlib "$d"/*.so "$TMPDIR/deps/" 2>/dev/null || true
+          ln -sf "$d"/*.rlib "$d"/*.so "$d"/*.dylib "$TMPDIR/deps/" 2>/dev/null || true
         done
         externs=()
         for d in ${lib.concatMapStringsSep " " libsOf bridgeDeps.dependencies}; do
-          for f in "$d"/*.rlib "$d"/*.so; do
+          for f in "$d"/*.rlib "$d"/*.so "$d"/*.dylib; do
             [ -e "$f" ] || continue
             n=$(basename "$f"); n=''${n#lib}; n=''${n%-*}
             externs+=(--extern "$n=$f")
