@@ -138,7 +138,10 @@ jobs:
       # what this one built.
       - name: Keep this run's builds
         if: ${{ always() && steps.cache.outcome == 'success' }}
-        run: '"$RUNNER_TEMP/tool/bin/build-cache" push "$BUILD_CACHE" "$RUNNER_TEMP/build-cache"'
+        run: |
+          # Nix's daemon made some of it, as root.
+          sudo chown -R "$(id -u)" "$RUNNER_TEMP/build-cache"
+          "$RUNNER_TEMP/tool/bin/build-cache" push "$BUILD_CACHE" "$RUNNER_TEMP/build-cache"
 
   publish:
     needs: build
