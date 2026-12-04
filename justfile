@@ -32,11 +32,25 @@ check:
 version:
     @nix eval --raw .#version.x86_64-linux
 
-# Tag a release of that version (as vX.Y.Z, which the release workflow
-# builds and publishes). To bump it: change flake.nix, every Cargo.toml and
-# studio/pubspec.yaml, and re-lock; `nix flake check` fails until they agree. The tag's message is the release's title and notes.
-tag-release:
-    git tag -a "v$(nix eval --raw .#version.x86_64-linux)"
+# Make release X.Y.Z: put the version into flake.nix (the only place that
+# states it), check everything, commit, and tag. Your editor opens for the
+# tag's message: the first line is the release's title, then a blank line and
+# its notes. Nothing is pushed; the last lines say how.
+release new:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [[ "{{ new }}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "a version looks like 1.2.3, not {{ new }}" >&2; exit 1; }
+    [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "commit or undo your changes first" >&2; exit 1; }
+    if git rev-parse -q --verify "refs/tags/v{{ new }}" > /dev/null; then echo "v{{ new }} already exists" >&2; exit 1; fi
+    trap 'git checkout -q -- flake.nix' ERR
+    sed -i -E 's/^(        version = ")[0-9]+\.[0-9]+\.[0-9]+(";)$/\1{{ new }}\2/' flake.nix
+    [ "$(just version)" = "{{ new }}" ]
+    nix flake check -L
+    git commit -m "chore: duh {{ new }}" flake.nix
+    trap - ERR
+    git tag -a "v{{ new }}"
+    echo "To publish it:  git push origin HEAD v{{ new }}"
+    echo "To try it on every machine first:  git push origin HEAD:release-targets"
 
 # Put what Nix generates for duh Studio into the tree, for working on it with
 # Flutter and cargo: the Dart <-> Rust bindings (from studio/native/src/api)
