@@ -7,12 +7,16 @@ same time.
 - **Linux:** the AppImage from the
   [releases](https://github.com/danhab99/duh/releases), or `nix run .#studio`,
   or Home Manager ([Install](../../README.md#install)).
-- **Windows 10 and 11:** `duh-studio-x86_64-windows.exe` from the
+- **Windows 10 and 11:** `duh-studio-windows.exe` from the
   releases. One file: the first start unpacks it into
   `%LOCALAPPDATA%\duh-studio`, later starts reuse that. It isn't signed
   yet, so SmartScreen warns the first time: **More info**, then
   **Run anyway**.
-- **macOS:** not available yet.
+- **macOS 14 and later (experimental):** `duh-studio-mac-m1-or-newer.zip`
+  (or `duh-studio-mac-intel.zip` for an Intel chip) from the releases, or `nix run .#studio` on
+  a Mac. It isn't signed yet, so macOS blocks it the first time: **System
+  Settings → Privacy & Security → Open Anyway**
+  ([more](../../README.md#macos)).
 
 To open a folder straight away, pass it on the command line:
 `duh-studio ~/Projects/bracket-v3`.

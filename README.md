@@ -33,9 +33,14 @@ need nothing else installed:
 
 | File | For |
 |---|---|
-| `duh-studio-x86_64-linux.AppImage` | duh Studio, the desktop app, on any 64-bit Linux: `chmod +x` it and run it |
-| `duh-studio-x86_64-windows.exe` | duh Studio on Windows 10 and 11: download it and run it |
-| `duh-x86_64-windows.exe` | duh's command line on Windows (every kind of place except SFTP) |
+| `duh-studio-linux-intel-amd.AppImage` | duh Studio, the desktop app, on Linux, on most PCs and laptops: `chmod +x` it and run it |
+| `duh-studio-linux-arm.AppImage` | duh Studio on Linux, on a 64-bit ARM computer |
+| `duh-studio-mac-m1-or-newer.zip` | duh Studio on Macs with an Apple chip: M1 or newer ([experimental](#macos)) |
+| `duh-studio-mac-intel.zip` | duh Studio on Macs with an Intel chip ([experimental](#macos)) |
+| `duh-studio-windows.exe` | duh Studio on Windows 10 and 11: download it and run it |
+| `duh-command-line-windows.exe` | duh's command line on Windows (every kind of place except SFTP) |
+| `duh-command-line-linux-intel-amd.tar.gz`, `duh-command-line-linux-arm.tar.gz` | the command line on any Linux |
+| `duh-command-line-mac-m1-or-newer.tar.gz`, `duh-command-line-mac-intel.tar.gz` | the command line on a Mac ([experimental](#macos)) |
 
 The Windows app is one file. The first time it starts, it unpacks itself
 into `%LOCALAPPDATA%\duh-studio`, and later starts reuse that. It isn't
@@ -44,16 +49,18 @@ signed yet, so Windows SmartScreen will warn you the first time: choose
 
 ### macOS
 
-I don't use macOS, and I don't know how to package for it. Everything above
-is built by Nix on Linux, the Windows app included. macOS is the one
-platform that can't be built that way: Apple only lets its SDK be used on a
-Mac, and Flutter's compiler for Apple's platforms only runs on one.
+**Experimental: nobody working on duh has a Mac, so the app hasn't been used
+on one yet.** It's built by Nix alone, without Xcode, for Apple and Intel chips. It
+needs macOS 14 or later. Unzip it and move **duh Studio** to Applications.
 
-If you have a Mac and know how, contributions are very welcome. The app is
-ordinary Flutter (`studio/`) plus a Rust library it loads
-(`studio/native/`). The command line is plain Rust and should build on
-macOS with `nix build`. Whatever you add, the AppImage and the `.exe` files
-must keep coming out of `nix build .#ci`.
+It isn't signed with an Apple developer account, so macOS will refuse to open
+it the first time. Go to **System Settings → Privacy & Security** and choose
+**Open Anyway**.
+
+Macs can't run AppImages, which are Linux programs; the `.app` is the same
+idea, one thing with everything inside. It can only be built on a Mac
+(`nix build .#studio`), because Flutter's compiler for macOS only runs there.
+If you have one, reports of what works and what doesn't are very welcome.
 
 ### With Nix
 

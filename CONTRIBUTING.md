@@ -150,15 +150,17 @@ git tag -a v0.4.0      # subject: the release title; body: the notes
 git push origin v0.4.0
 ```
 
-CI builds `nix build .#ci` from that commit and attaches its files: the
-Linux AppImage and the Windows app and command line. CI only ever runs
-Nix; there are no build steps outside the flake.
+CI builds `nix build .#ci` from that commit on four machines (Linux and
+macOS, each on x86_64 and ARM) and attaches the files. `.#ci` holds only what
+the machine building it can make: each makes its own app and command line,
+and x86_64 Linux makes the Windows ones too. CI only ever runs Nix; there are no build steps outside the
+flake.
 
 ## Help wanted
 
-- **macOS.** Nobody working on duh uses a Mac. The command line should
-  build there with `nix build`; the app needs Xcode. See the
-  [README](README.md#macos).
+- **macOS.** Nobody working on duh uses a Mac. The app and the command line
+  should build there with `nix build`, without Xcode, but need someone to use
+  them. See the [README](README.md#macos) and `nix/studio-macos.nix`.
 - **Trying duh on real projects**, especially big ones, and reporting
   what's slow or confusing.
 - Clearing out stored data no save needs any more (garbage collection),
