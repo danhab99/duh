@@ -14,9 +14,9 @@ same time.
   **Run anyway**.
 - **macOS 14 and later (experimental):** `duh-studio-mac-m1-or-newer.zip`
   (or `duh-studio-mac-intel.zip` for an Intel chip) from the releases, or `nix run .#studio` on
-  a Mac. It isn't signed yet, so macOS blocks it the first time: **System
-  Settings → Privacy & Security → Open Anyway**
-  ([more](../../README.md#macos)).
+  a Mac. duh doesn't pay for an Apple developer account, so macOS blocks the
+  download the first time: **System Settings → Privacy & Security → Open
+  Anyway** ([more](../../README.md#macos)).
 
 To open a folder straight away, pass it on the command line:
 `duh-studio ~/Projects/bracket-v3`.

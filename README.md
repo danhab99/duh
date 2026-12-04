@@ -49,18 +49,35 @@ signed yet, so Windows SmartScreen will warn you the first time: choose
 
 ### macOS
 
-**Experimental: nobody working on duh has a Mac, so the app hasn't been used
-on one yet.** It's built by Nix alone, without Xcode, for Apple and Intel chips. It
-needs macOS 14 or later. Unzip it and move **duh Studio** to Applications.
+> [!IMPORTANT]
+> **macOS will block duh the first time you open it. That's expected, and it
+> will stay that way.** Apple only stops blocking an app when its developer
+> pays for a yearly Apple developer account, and duh won't. You can read
+> [all of its code](https://github.com/danhab99/duh) and see
+> [how every download is built](.github/workflows/release.yml) instead.
 
-It isn't signed with an Apple developer account, so macOS will refuse to open
-it the first time. Go to **System Settings → Privacy & Security** and choose
-**Open Anyway**.
+To open duh Studio the first time:
+
+1. Unzip it, and move **duh Studio** to Applications.
+2. Open it. macOS says it can't check it; close that message.
+3. Go to **System Settings → Privacy & Security**, scroll down, and choose
+   **Open Anyway** next to duh Studio.
+
+After that it opens like any other app. If you use a terminal, this does the
+same for the app, or for the command line's `duh` with its path instead:
+
+```bash
+xattr -d -r com.apple.quarantine "/Applications/duh Studio.app"
+```
+
+It needs macOS 14 or later. It's **experimental**: the machines that build it
+open it and it works there, but nobody working on duh has a Mac. Reports of
+what works and what doesn't are very welcome.
 
 Macs can't run AppImages, which are Linux programs; the `.app` is the same
-idea, one thing with everything inside. It can only be built on a Mac
-(`nix build .#studio`), because Flutter's compiler for macOS only runs there.
-If you have one, reports of what works and what doesn't are very welcome.
+idea, one thing with everything inside. Nix builds it without Xcode, but only
+on a Mac (`nix build .#studio`), because Flutter's compiler for macOS only
+runs there.
 
 ### With Nix
 
