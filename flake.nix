@@ -454,6 +454,23 @@
           toolchain = buildToolchain;
         };
 
+        # Font settings for Studio on Linux: this flake's, with one font that's
+        # always there (makeFontsConf adds DejaVu) and wherever the machine
+        # keeps its own.
+        studioFonts = pkgs.makeFontsConf {
+          fontDirectories = [ ];
+          # By default it reads the machine's /etc/fonts.
+          includes = [ "${pkgs.fontconfig.out}/etc/fonts/conf.d" ];
+          impureFontDirectories = [
+            "/run/current-system/sw/share/X11/fonts"
+            "/usr/share/fonts"
+            "/usr/local/share/fonts"
+            "~/.local/share/fonts"
+            "~/.fonts"
+            "~/.nix-profile/share/fonts"
+          ];
+        };
+
         studioLinux = pkgs.flutter.buildFlutterApplication {
           pname = "duh-studio";
           inherit version;
@@ -491,19 +508,43 @@
             install -Dm644 ${./studio/assets/duh-studio.svg} \
               "$out/share/icons/hicolor/scalable/apps/duh-studio.svg"
           '';
-          # Nix's OpenGL looks for the machine's drivers in
-          # /run/opengl-driver, which only NixOS has; without one the app
-          # aborts as it starts. Elsewhere it uses Nix's Mesa (Intel, AMD, and
-          # software rendering), unless the caller already chose a driver,
-          # as nixGL does.
-          extraWrapProgramArgs = "--run " + pkgs.lib.escapeShellArg ''
-            if [ ! -e /run/opengl-driver ] && [ -z "''${__EGL_VENDOR_LIBRARY_DIRS:-}''${__EGL_VENDOR_LIBRARY_FILENAMES:-}" ]; then
-              export __EGL_VENDOR_LIBRARY_DIRS=${pkgs.mesa}/share/glvnd/egl_vendor.d
-              export LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri
-              # GLX, which X11 windows draw with, finds Mesa only here.
-              export LD_LIBRARY_PATH=${pkgs.mesa}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
-            fi
-          '';
+          # Studio brings its own graphics driver and font settings, always, so
+          # it can't matter what the machine has.
+          #
+          # Left alone, Nix's OpenGL uses the machine's drivers, from
+          # /run/opengl-driver. Only NixOS has that, and a Mesa there that's
+          # newer than this flake's nixpkgs needs a newer glibc than Studio's
+          # and can't be loaded; either way the app aborted as it started. So
+          # it's this flake's Mesa: Intel, AMD, and software rendering.
+          #
+          # NVIDIA's own driver can't be brought along (it has to match the one
+          # in the machine's kernel), and its X server has no OpenGL to offer
+          # Mesa. There, Flutter draws without OpenGL, on the processor.
+          #
+          # The machine's /etc/fonts can be newer than Studio's fontconfig too,
+          # which then complains about every line it doesn't know. Its fonts
+          # are still found, for scripts that Studio's own don't cover.
+          extraWrapProgramArgs = pkgs.lib.concatStringsSep " " [
+            "--unset __EGL_VENDOR_LIBRARY_DIRS"
+            "--set __EGL_VENDOR_LIBRARY_FILENAMES ${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
+            "--set __GLX_VENDOR_LIBRARY_NAME mesa"
+            "--set LIBGL_DRIVERS_PATH ${pkgs.mesa}/lib/dri"
+            # Mesa looks for GBM and Vulkan drivers too, and would load the
+            # machine's.
+            "--unset GBM_BACKEND"
+            "--set GBM_BACKENDS_PATH ${pkgs.mesa}/lib/gbm"
+            "--unset VK_ICD_FILENAMES"
+            "--set VK_DRIVER_FILES ${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.${pkgs.stdenv.hostPlatform.parsed.cpu.name}.json"
+            # Where OpenGL on X11 (GLX) finds that Mesa.
+            "--prefix LD_LIBRARY_PATH : ${pkgs.mesa}/lib"
+            "--set FONTCONFIG_FILE ${studioFonts}"
+            "--run"
+            (pkgs.lib.escapeShellArg ''
+              if [ -e /proc/driver/nvidia/version ]; then
+                export FLUTTER_LINUX_RENDERER="''${FLUTTER_LINUX_RENDERER:-software}"
+              fi
+            '')
+          ];
           meta.mainProgram = "duh-studio";
         };
 
@@ -520,11 +561,16 @@
           LD_LIBRARY_PATH=${pkgs.mesa}/lib \
             timeout 180 xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" \
             env -u LIBGL_DRIVERS_PATH -u __EGL_VENDOR_LIBRARY_DIRS -u LD_LIBRARY_PATH \
+            FLUTTER_LINUX_RENDERER=opengl \
             ${studio}/bin/duh_studio --smoke 2> >(tee errors >&2) | tee $out
           grep -qx "duh Studio: engine ${version}" $out || { echo "expected engine ${version}" >&2; cat $out; exit 1; }
           # The engine answers even when the window can't draw.
           if grep -E "Failed to create OpenGL context|Could not make the context current" errors; then
             echo "duh Studio has no working OpenGL" >&2; exit 1
+          fi
+          # (The sandbox has no /etc/fonts, so look for it in the settings.)
+          if grep -i fontconfig errors || grep '<include[^>]*>/etc/fonts' ${studioFonts}; then
+            echo "duh Studio's font settings aren't its own" >&2; exit 1
           fi
         '';
 
@@ -538,18 +584,9 @@
           grep -qx "duh Studio: engine ${version}" $out || { echo "expected engine ${version}" >&2; cat log; exit 1; }
         '';
 
-        # duh Studio as one file for any Linux. Nix builds its OpenGL against
-        # Nix's own Mesa, which other distros don't have at the paths Nix
-        # expects, so the launcher points the app at the Mesa bundled
-        # inside the AppImage (Intel, AMD, and software rendering anywhere).
-        studioPortable = pkgs.writeShellScriptBin "duh-studio" ''
-          export __EGL_VENDOR_LIBRARY_DIRS=${pkgs.mesa}/share/glvnd/egl_vendor.d
-          export LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri
-          export LD_LIBRARY_PATH=${pkgs.mesa}/lib:${pkgs.libglvnd}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
-          exec ${studio}/bin/duh_studio "$@"
-        '';
+        # duh Studio as one file for any Linux, with everything it needs inside.
         studioAppImage = nix-appimage.lib.${system}.mkAppImage {
-          program = "${studioPortable}/bin/duh-studio";
+          program = "${studio}/bin/duh-studio";
           name = "duh-studio.AppImage";
           apprun = import ./nix/appimage-launcher.nix {
             inherit (pkgs) pkgsStatic;
