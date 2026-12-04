@@ -9,6 +9,7 @@
 # runners cover. Then each runner opens the files it built, as someone who
 # downloaded them would.
 # Every other step only prepares the runner or hands those files to GitHub.
+# Those steps are in nix.yml, which check.yml runs too.
 #
 # A push to the release-targets branch does all of that except publishing:
 # a rehearsal, for changes to what a release ships.
@@ -51,99 +52,15 @@ jobs:
             # The last Nix made for Intel Macs; newer ones can't be installed.
             nix: https://releases.nixos.org/nix/nix-2.35.6/install
     name: build (${{ matrix.system }})
-    runs-on: ${{ matrix.runner }}
+    uses: ./.github/workflows/nix.yml
+    with:
+      system: ${{ matrix.system }}
+      runner: ${{ matrix.runner }}
+      nix: ${{ matrix.nix || '' }}
+      release: true
     permissions:
       contents: read
-      packages: write   # what CI keeps between runs (nix/build-cache.nix)
-    env:
-      BUILD_CACHE: ghcr.io/${{ github.repository }}-build-cache:${{ matrix.system }}
-    steps:
-      - name: Make room for the Nix store
-        uses: wimpysworld/nothing-but-nix@v12
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@v32
-        with:
-          install_url: ${{ matrix.nix }}
-          extra_nix_config: |
-            access-tokens = github.com=${{ github.token }}
-
-      # Everything any earlier run built, on any branch or tag, even one that
-      # failed. Nix takes from it whatever is still the same.
-      - name: Fetch earlier builds
-        id: cache
-        run: |
-          dir="$RUNNER_TEMP/build-cache"
-          nix build "github:${{ github.repository }}/${{ github.sha }}#buildCache" --out-link "$RUNNER_TEMP/tool"
-          export PATH="$RUNNER_TEMP/tool/bin:$PATH"
-          nix run --inputs-from "github:${{ github.repository }}/${{ github.sha }}" nixpkgs#oras -- \
-            login ghcr.io --username "${{ github.actor }}" --password-stdin <<<"${{ github.token }}"
-          build-cache pull "$BUILD_CACHE" "$dir"
-          echo "NIX_CONFIG=extra-substituters = file://$dir?trusted=true" >> "$GITHUB_ENV"
-
-      - name: Check
-        if: runner.os == 'Linux'
-        run: nix flake check "github:${{ github.repository }}/${{ github.sha }}" --print-build-logs
-
-      - name: Build this system's release files
-        run: nix build "github:${{ github.repository }}/${{ github.sha }}#ci" --print-build-logs
-
-      - name: Open the downloads (Linux)
-        if: runner.os == 'Linux'
-        timeout-minutes: 10
-        run: |
-          sudo apt-get update -q && sudo apt-get install -yq xvfb
-          mkdir try && cd try
-          tar -xzf ../result/duh-command-line-linux-*.tar.gz && ./duh --version
-          cp -L ../result/duh-studio-linux-*.AppImage studio.AppImage && chmod +x studio.AppImage
-          # With the usual /tmp: Ubuntu's rules don't let an AppImage mount
-          # itself in the folder the first step made for temporary files.
-          env -u TMPDIR timeout 180 xvfb-run -a ./studio.AppImage --smoke | tee smoke
-          grep -q "^duh Studio: engine " smoke
-
-      - name: Open the downloads (macOS)
-        if: runner.os == 'macOS'
-        timeout-minutes: 10
-        run: |
-          mkdir try && cd try
-          tar -xzf ../result/duh-command-line-mac-*.tar.gz && ./duh --version
-          ditto -x -k ../result/duh-studio-mac-*.zip .
-          codesign --verify --deep --strict --verbose=2 "duh Studio.app"
-          app="duh Studio.app/Contents/MacOS/duh-studio"
-          "$app" --smoke | tee smoke
-          grep -q "^duh Studio: engine " smoke
-          # And it keeps running with its window open. The picture is for
-          # people to look at; macOS may not allow taking it.
-          "$app" > log 2>&1 & pid=$!
-          sleep 20
-          screencapture -x window.png || true
-          cat log
-          kill "$pid"
-
-      - name: Keep the picture of the macOS app
-        if: always() && runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: window-${{ matrix.system }}
-          path: try/window.png
-          if-no-files-found: ignore
-
-      - name: Hand them to the publish job
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-${{ matrix.system }}
-          path: result/*
-          if-no-files-found: error
-          compression-level: 0    # already compressed
-
-      # After a failure or a cancellation too: the next try then starts from
-      # what this one built.
-      - name: Keep this run's builds
-        if: ${{ always() && steps.cache.outcome == 'success' }}
-        run: |
-          # Nix's daemon made some of it, as root.
-          sudo chown -R "$(id -u)" "$RUNNER_TEMP/build-cache"
-          "$RUNNER_TEMP/tool/bin/build-cache" push "$BUILD_CACHE" "$RUNNER_TEMP/build-cache"
+      packages: write
 
   publish:
     needs: build

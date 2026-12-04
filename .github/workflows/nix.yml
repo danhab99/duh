@@ -1,0 +1,131 @@
+# What every CI run does with Nix, on one machine: start from what earlier
+# runs built, check, build what a release ships if asked to, and keep what
+# was built. check.yml and release.yml both call this, so they can't drift
+# apart, and each finds the other's builds. GitHub takes it from the commit
+# that's being run.
+
+name: nix
+
+on:
+  workflow_call:
+    inputs:
+      system:
+        description: Nix's name for the machine
+        type: string
+        required: true
+      runner:
+        description: GitHub's name for it
+        type: string
+        required: true
+      nix:
+        description: Where to install Nix from, if not the newest
+        type: string
+        default: ""
+      release:
+        description: Build the release files, and open them
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  nix:
+    name: nix
+    runs-on: ${{ inputs.runner }}
+    permissions:
+      contents: read
+      packages: write   # what CI keeps between runs (nix/build-cache.nix)
+    env:
+      BUILD_CACHE: ghcr.io/${{ github.repository }}-build-cache:${{ inputs.system }}
+      # The exact commit, which Nix fetches from GitHub itself.
+      FLAKE: github:${{ github.repository }}/${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Make room for the Nix store
+        uses: wimpysworld/nothing-but-nix@v12
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+        with:
+          install_url: ${{ inputs.nix }}
+          extra_nix_config: |
+            access-tokens = github.com=${{ github.token }}
+
+      # Everything any earlier run built, on any branch or tag, even one that
+      # failed. Nix takes from it whatever is still the same.
+      - name: Fetch earlier builds
+        id: cache
+        run: |
+          dir="$RUNNER_TEMP/build-cache"
+          nix build "$FLAKE#buildCache" --out-link "$RUNNER_TEMP/tool"
+          export PATH="$RUNNER_TEMP/tool/bin:$PATH"
+          nix run --inputs-from "$FLAKE" nixpkgs#oras -- \
+            login ghcr.io --username "${{ github.actor }}" --password-stdin <<<"${{ github.token }}"
+          build-cache pull "$BUILD_CACHE" "$dir"
+          echo "NIX_CONFIG=extra-substituters = file://$dir?trusted=true" >> "$GITHUB_ENV"
+
+      - name: Check
+        if: runner.os == 'Linux'
+        run: nix flake check "$FLAKE" --print-build-logs
+
+      - name: Build this system's release files
+        if: inputs.release
+        run: nix build "$FLAKE#ci" --print-build-logs
+
+      - name: Open the downloads (Linux)
+        if: inputs.release && runner.os == 'Linux'
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq xvfb
+          mkdir try && cd try
+          tar -xzf ../result/duh-command-line-linux-*.tar.gz && ./duh --version
+          cp -L ../result/duh-studio-linux-*.AppImage studio.AppImage && chmod +x studio.AppImage
+          # With the usual /tmp: Ubuntu's rules don't let an AppImage mount
+          # itself in the folder the first step made for temporary files.
+          env -u TMPDIR timeout 180 xvfb-run -a ./studio.AppImage --smoke | tee smoke
+          grep -q "^duh Studio: engine " smoke
+
+      - name: Open the downloads (macOS)
+        if: inputs.release && runner.os == 'macOS'
+        timeout-minutes: 10
+        run: |
+          mkdir try && cd try
+          tar -xzf ../result/duh-command-line-mac-*.tar.gz && ./duh --version
+          ditto -x -k ../result/duh-studio-mac-*.zip .
+          codesign --verify --deep --strict --verbose=2 "duh Studio.app"
+          app="duh Studio.app/Contents/MacOS/duh-studio"
+          "$app" --smoke | tee smoke
+          grep -q "^duh Studio: engine " smoke
+          # And it keeps running with its window open. The picture is for
+          # people to look at; macOS may not allow taking it.
+          "$app" > log 2>&1 & pid=$!
+          sleep 20
+          screencapture -x window.png || true
+          cat log
+          kill "$pid"
+
+      - name: Keep the picture of the macOS app
+        if: always() && inputs.release && runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-${{ inputs.system }}
+          path: try/window.png
+          if-no-files-found: ignore
+
+      - name: Hand them to the publish job
+        if: inputs.release
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ inputs.system }}
+          path: result/*
+          if-no-files-found: error
+          compression-level: 0    # already compressed
+
+      # After a failure or a cancellation too: the next try then starts from
+      # what this one built. Pull requests only read: what they build doesn't
+      # end up in a release.
+      - name: Keep this run's builds
+        if: ${{ always() && steps.cache.outcome == 'success' && github.event_name == 'push' }}
+        run: |
+          # Nix's daemon made some of it, as root.
+          sudo chown -R "$(id -u)" "$RUNNER_TEMP/build-cache"
+          "$RUNNER_TEMP/tool/bin/build-cache" push "$BUILD_CACHE" "$RUNNER_TEMP/build-cache"
