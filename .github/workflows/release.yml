@@ -42,6 +42,8 @@ jobs:
             runner: macos-15
           - system: x86_64-darwin
             runner: macos-15-intel
+            # The last Nix made for Intel Macs; newer ones can't be installed.
+            nix: https://releases.nixos.org/nix/nix-2.35.6/install
     name: build (${{ matrix.system }})
     runs-on: ${{ matrix.runner }}
     permissions:
@@ -54,6 +56,7 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v32
         with:
+          install_url: ${{ matrix.nix }}
           extra_nix_config: |
             access-tokens = github.com=${{ github.token }}
 
