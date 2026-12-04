@@ -462,6 +462,19 @@
             install -Dm644 ${./studio/assets/duh-studio.svg} \
               "$out/share/icons/hicolor/scalable/apps/duh-studio.svg"
           '';
+          # Nix's OpenGL looks for the machine's drivers in
+          # /run/opengl-driver, which only NixOS has; without one the app
+          # aborts as it starts. Elsewhere it uses Nix's Mesa (Intel, AMD, and
+          # software rendering), unless the caller already chose a driver,
+          # as nixGL does.
+          extraWrapProgramArgs = "--run " + pkgs.lib.escapeShellArg ''
+            if [ ! -e /run/opengl-driver ] && [ -z "''${__EGL_VENDOR_LIBRARY_DIRS:-}''${__EGL_VENDOR_LIBRARY_FILENAMES:-}" ]; then
+              export __EGL_VENDOR_LIBRARY_DIRS=${pkgs.mesa}/share/glvnd/egl_vendor.d
+              export LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri
+              # GLX, which X11 windows draw with, finds Mesa only here.
+              export LD_LIBRARY_PATH=${pkgs.mesa}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+            fi
+          '';
           meta.mainProgram = "duh-studio";
         };
 
@@ -470,12 +483,20 @@
           nativeBuildInputs = [ pkgs.xvfb-run pkgs.coreutils ];
         } ''
           export HOME=$PWD
-          # No GPU in the sandbox: Mesa's software renderer stands in.
-          export __EGL_VENDOR_LIBRARY_DIRS=${pkgs.mesa}/share/glvnd/egl_vendor.d
-          export LIBGL_ALWAYS_SOFTWARE=1
-          export LD_LIBRARY_PATH=${pkgs.libglvnd}/lib
-          timeout 180 xvfb-run -a ${studio}/bin/duh_studio --smoke | tee $out
+          # The sandbox has no graphics drivers, like a distro other than
+          # NixOS as far as Nix's OpenGL can see. Only the X server is
+          # given Mesa here: the package has to bring its own.
+          LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri \
+          __EGL_VENDOR_LIBRARY_DIRS=${pkgs.mesa}/share/glvnd/egl_vendor.d \
+          LD_LIBRARY_PATH=${pkgs.mesa}/lib \
+            timeout 180 xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" \
+            env -u LIBGL_DRIVERS_PATH -u __EGL_VENDOR_LIBRARY_DIRS -u LD_LIBRARY_PATH \
+            ${studio}/bin/duh_studio --smoke 2> >(tee errors >&2) | tee $out
           grep -qx "duh Studio: engine ${version}" $out || { echo "expected engine ${version}" >&2; cat $out; exit 1; }
+          # The engine answers even when the window can't draw.
+          if grep -E "Failed to create OpenGL context|Could not make the context current" errors; then
+            echo "duh Studio has no working OpenGL" >&2; exit 1
+          fi
         '';
 
         # The Windows .exe starts under Wine and reaches duh's engine.
@@ -495,7 +516,7 @@
         studioPortable = pkgs.writeShellScriptBin "duh-studio" ''
           export __EGL_VENDOR_LIBRARY_DIRS=${pkgs.mesa}/share/glvnd/egl_vendor.d
           export LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri
-          export LD_LIBRARY_PATH=${pkgs.libglvnd}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+          export LD_LIBRARY_PATH=${pkgs.mesa}/lib:${pkgs.libglvnd}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
           exec ${studio}/bin/duh_studio "$@"
         '';
         studioAppImage = nix-appimage.lib.${system}.mkAppImage {
