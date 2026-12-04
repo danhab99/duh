@@ -549,6 +549,10 @@
         studioAppImage = nix-appimage.lib.${system}.mkAppImage {
           program = "${studioPortable}/bin/duh-studio";
           name = "duh-studio.AppImage";
+          apprun = import ./nix/appimage-launcher.nix {
+            inherit (pkgs) pkgsStatic;
+            inherit nix-appimage;
+          };
         };
 
         # duh Studio for Windows, as one .exe, built here (see the file).
