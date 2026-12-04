@@ -13,30 +13,67 @@
 pkgs.writeShellApplication {
   name = "build-cache";
   # Nix itself is the machine's: it has to match its daemon.
-  runtimeInputs = with pkgs; [ coreutils curl findutils gawk gnugrep gnutar oras ];
+  runtimeInputs = with pkgs; [ coreutils curl findutils gawk gnugrep gnused gnutar oras ];
   text = ''
     action=$1 ref=$2 dir=$3
     read -ra flags <<< "''${ORAS_FLAGS:-}"
-    # Past this, the next save starts over with only what that run used.
-    limit_mb=4000
+    limit_mb=''${BUILD_CACHE_LIMIT_MB:-4000}
+
+    # Past the limit, the oldest builds go, duh's own first: every change to
+    # duh replaces those, while the crates and tools it's built from stay the
+    # same for months. Nix builds again whatever it then misses.
+    trim() {
+      local size n=0
+      size=$(du -sm "$dir" | cut -f1)
+      [ "$size" -gt "$limit_mb" ] || return 0
+      find "$dir" -maxdepth 1 -name '*.narinfo' -printf '%T@ %p\n' | while read -r time info; do
+        name=$(sed -n 's|^StorePath: .*/[a-z0-9]\{32\}-||p' "$info")
+        nar=$(sed -n 's|^URL: ||p' "$info")
+        own=1
+        case "$name" in duh* | rust_duh* | rust_lib-*) own=0 ;; esac
+        echo "$own $time $info $nar"
+      done | sort -k1,1n -k2,2n > "$work/oldest"
+      local excess=$(((size - limit_mb) * 1024 * 1024))
+      while [ "$excess" -gt 0 ] && read -r _ _ info nar; do
+        excess=$((excess - $(stat -c %s "$dir/$nar" 2>/dev/null || echo 0)))
+        rm -f "$info" "$dir/$nar"
+        n=$((n + 1))
+      done < "$work/oldest"
+      echo "build cache: over $limit_mb MB, dropped the $n oldest"
+    }
 
     case "$action" in
       pull)
         mkdir -p "$dir"
         work=$(mktemp -d)
-        if oras pull "''${flags[@]}" --output "$work" "$ref"; then
-          tar -xf "$work/cache.tar" -C "$dir"
-          echo "build cache: $(find "$dir" -name '*.narinfo' | wc -l) paths, $(du -sm "$dir" | cut -f1) MB"
-        else
-          echo "build cache: none yet"
-        fi
+        # A cache that can't be read isn't the same as none: the run goes on
+        # without it, but mustn't save its own over it.
+        for try in 1 2 3; do
+          if oras pull "''${flags[@]}" --output "$work" "$ref" 2> "$work/error"; then
+            tar -xf "$work/cache.tar" -C "$dir"
+            echo "build cache: $(find "$dir" -name '*.narinfo' | wc -l) paths, $(du -sm "$dir" | cut -f1) MB"
+            break
+          fi
+          cat "$work/error" >&2
+          if grep -q ': not found$' "$work/error"; then
+            echo "build cache: none yet"
+            break
+          fi
+          if [ "$try" = 3 ]; then
+            echo "build cache: can't be read; building without it, and not saving"
+            touch "$dir/unreadable"
+          else
+            sleep 5
+          fi
+        done
         rm -rf "$work"
         ;;
 
       push)
         mkdir -p "$dir"
-        if [ "$(du -sm "$dir" | cut -f1)" -gt "$limit_mb" ]; then
-          find "$dir" -mindepth 1 -delete
+        if [ -e "$dir/unreadable" ]; then
+          echo "build cache: couldn't be read earlier, so it's left as it is"
+          exit 0
         fi
         work=$(mktemp -d)
         # Everything in the store that cache.nixos.org didn't sign, except
@@ -63,6 +100,7 @@ pkgs.writeShellApplication {
         nix copy --stdin --to "file://$dir?compression=zstd" < "$work/ours"
 
         (cd "$work/narinfo" && find . -name '*.narinfo') | (cd "$dir" && xargs rm -f)
+        trim
         echo "build cache: $(find "$dir" -name '*.narinfo' | wc -l) paths, $(du -sm "$dir" | cut -f1) MB"
         tar -cf "$work/cache.tar" -C "$dir" .
         (cd "$work" && oras push "''${flags[@]}" "$ref" cache.tar:application/x-tar)
