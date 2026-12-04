@@ -14,11 +14,9 @@
 # A push to the release-targets branch does all of that except publishing:
 # a rehearsal, for changes to what a release ships.
 #
-# Tag with a message; its first line becomes the release's title and the
-# rest its notes:
-#
-#   just tag-release       # git tag -a vX.Y.Z: the subject, a blank line, then the notes
-#   git push origin vX.Y.Z
+# The tag's message is the release's: its first line the title, the rest the
+# notes. `just release X.Y.Z` makes the tag, and a tag that isn't flake.nix's
+# version is refused.
 
 name: release
 

@@ -1,6 +1,5 @@
 [package]
 name = "duh-studio-launcher"
-version = "0.3.4"
 edition = "2021"
 
 # duh Studio as one .exe: the app's folder rides inside this program, which

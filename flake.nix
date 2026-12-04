@@ -26,10 +26,10 @@
           inherit system overlays;
         };
 
-        # duh's version: the command line's and duh Studio's, one semver for
-        # both. Every Cargo.toml and studio/pubspec.yaml state it too, and
-        # `checks.versions` fails until they agree; the built CLI and app
-        # are checked to report it.
+        # duh's version, the command line's and duh Studio's. It's stated here
+        # and nowhere else (`checks.versions`): the builds below put it into
+        # everything that reports it. cargo and Flutter run by hand, in the
+        # dev shells, say 0.0.0. `just release` changes it.
         version = "0.3.4";
 
         # One toolchain (pinned by flake.lock) for both the package and the dev shell.
@@ -60,6 +60,9 @@
         workspaceCrates = args:
           let
             given = args.crateOverrides or { };
+            # What CARGO_PKG_VERSION is in the two crates that report it. lib
+            # isn't one, so a new version doesn't build it again.
+            withVersion = { inherit version; };
             # The bridge's generated half (studioBindings), placed into its
             # source wherever it's built, before any other override.
             withBindings = attrs: {
@@ -74,8 +77,9 @@
             inherit unifyMembers;
           } // args // {
             crateOverrides = given // {
+              duh = attrs: withVersion // (given.duh or (_: { })) attrs;
               duh_studio_native = attrs:
-                let first = withBindings attrs;
+                let first = withBindings attrs // withVersion;
                 in first // (given.duh_studio_native or (_: { })) (attrs // first);
             };
           });
@@ -353,12 +357,14 @@
           inherit (pkgs) flutter;
         };
 
-        # Studio's source as committed, plus the generated Dart bindings.
+        # Studio's source as committed, plus the generated Dart bindings and
+        # the version.
         studioSrc = pkgs.runCommand "duh-studio-source" { } ''
           cp -r ${studioOwnSrc} $out
           chmod -R u+w $out
           mkdir -p $out/lib/src
           cp -r ${studioBindings}/dart $out/lib/src/rust
+          echo "version: ${version}" >> $out/pubspec.yaml
         '';
         studioOwnSrc = builtins.path {
           path = ./studio;

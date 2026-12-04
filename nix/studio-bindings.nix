@@ -59,7 +59,7 @@ let
         done
         # What cargo tells every crate it compiles.
         export CARGO_PKG_NAME=${bridgeToml.name} CARGO_CRATE_NAME=${bridgeToml.name} \
-          CARGO_PKG_VERSION=${bridgeToml.version} CARGO_MANIFEST_DIR="$PWD"
+          CARGO_PKG_VERSION=0.0.0 CARGO_MANIFEST_DIR="$PWD"
         status=0
         ${toolchain}/bin/rustc src/lib.rs --crate-name ${bridgeToml.name} \
           --crate-type lib --edition ${bridgeToml.edition} -C panic=abort \
