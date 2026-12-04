@@ -1,7 +1,7 @@
 name: duh_studio
 description: "duh Studio: the desktop app for duh."
 publish_to: 'none'
-version: 0.3.3+1
+version: 0.3.4+1
 
 environment:
   sdk: ^3.11.5

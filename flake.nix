@@ -30,7 +30,7 @@
         # both. Every Cargo.toml and studio/pubspec.yaml state it too, and
         # `checks.versions` fails until they agree; the built CLI and app
         # are checked to report it.
-        version = "0.3.3";
+        version = "0.3.4";
 
         # One toolchain (pinned by flake.lock) for both the package and the dev shell.
         rustToolchain = pkgs.rust-bin.nightly.latest.default.override {
