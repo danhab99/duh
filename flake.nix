@@ -255,6 +255,25 @@
         duhStatic = mkDuh pkgs.pkgsStatic null { };
         duhWindows = mkDuh pkgs.pkgsCross.mingwW64 windowsToolchain { };
 
+        # The command line for macOS, for Macs without Nix: the system's
+        # libraries instead of the store's, and signed ad hoc, as Apple
+        # silicon requires. Built on a Mac.
+        duhMacos = pkgs.runCommand "duh-macos-${version}" {
+          binary = (cliCrates pkgs buildToolchain).workspaceMembers.duh.build;
+          nativeBuildInputs = [ pkgs.rcodesign (import ./nix/macos-system-libs.nix { inherit pkgs; }) ];
+        } ''
+          install -Dm755 "$binary/bin/duh" $out/bin/duh
+          macos-system-libs $out/bin/duh
+          rcodesign sign $out/bin/duh
+        '';
+
+        # The command line as a download. A .tar.gz because a program
+        # downloaded by itself isn't executable.
+        cliTarball = cli: pkgs.runCommand "duh-command-line.tar.gz" { } ''
+          tar --sort=name --mtime=@315619200 --owner=0 --group=0 --numeric-owner \
+            -C ${cli}/bin -czf $out duh
+        '';
+
         # The git repos every Rust build of duh depends on (see
         # lib/Cargo.toml): the opendal and reqsign forks, and plainwire. One
         # hash covers all the crates in a repo, fetched once.
@@ -538,15 +557,37 @@
           toolchain = windowsToolchain;
         };
 
-        # Everything a release ships, in one folder. CI builds this and
-        # uploads its files as they are; it does no other work. The files are
-        # links to the builds themselves, not copies: uploading reads through
-        # them, and the store doesn't hold every release file twice.
+        # Everything a release ships that this system builds, in one folder:
+        # its own app and command line, and on x86_64 Linux the Windows ones
+        # too. CI builds it on every system in the release workflow's matrix
+        # and uploads its files as they are. The files are links to the builds
+        # themselves, not copies: uploading reads through them, and the store
+        # doesn't hold every release file twice.
+        #
+        # The names are for people who don't know what x86_64 or aarch64 is:
+        # the program, the system, then the computer as its owner would
+        # describe it. The release page explains each one, so a new file needs
+        # a line there too (.github/workflows/release.yml).
         ci = pkgs.linkFarm "duh-release" {
-          "duh-studio-x86_64-linux.AppImage" = studioAppImage;
-          "duh-studio-x86_64-windows.exe" = studioWindows.exe;
-          "duh-x86_64-windows.exe" = "${duhWindows}/bin/duh.exe";
-        };
+          x86_64-linux = {
+            "duh-studio-linux-intel-amd.AppImage" = studioAppImage;
+            "duh-studio-windows.exe" = studioWindows.exe;
+            "duh-command-line-linux-intel-amd.tar.gz" = cliTarball duhStatic;
+            "duh-command-line-windows.exe" = "${duhWindows}/bin/duh.exe";
+          };
+          aarch64-linux = {
+            "duh-studio-linux-arm.AppImage" = studioAppImage;
+            "duh-command-line-linux-arm.tar.gz" = cliTarball duhStatic;
+          };
+          aarch64-darwin = {
+            "duh-studio-mac-m1-or-newer.zip" = studioMacos.zip;
+            "duh-command-line-mac-m1-or-newer.tar.gz" = cliTarball duhMacos;
+          };
+          x86_64-darwin = {
+            "duh-studio-mac-intel.zip" = studioMacos.zip;
+            "duh-command-line-mac-intel.tar.gz" = cliTarball duhMacos;
+          };
+        }.${system};
 
         # demo.sh sets the standard: it must pass against the Nix-built binary.
         demo = pkgs.runCommand "duh-demo" {
@@ -569,19 +610,19 @@
       {
         packages = {
           inherit duhTests cliBans duhDev studioScaffold studioBindings;
-          inherit duh studio screens;
+          inherit ci duh studio screens;
           default = duh;
         } // pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
           inherit duhStatic duhWindows studioAppImage;
           # `nix build .#studioWindows` is the .exe; its pieces build alone
           # as .#studioWindows.kernel, .aot, .runner, .native, .bundle.
           studioWindows = studioWindows.launcher // studioWindows;
-        } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
-          inherit ci;
         };
 
         checks = {
-          inherit duh demo studioTest studioSmoke versions panicFree;
+          inherit duh demo versions panicFree;
+        } // pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
+          inherit studioTest studioSmoke;
         } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
           inherit studioWindowsSmoke;
         };
