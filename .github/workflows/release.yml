@@ -48,7 +48,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
-      actions: write    # prune old Nix store caches
+      packages: write   # what CI keeps between runs (nix/build-cache.nix)
+    env:
+      BUILD_CACHE: ghcr.io/${{ github.repository }}-build-cache:${{ matrix.system }}
     steps:
       - name: Make room for the Nix store
         uses: wimpysworld/nothing-but-nix@v12
@@ -60,16 +62,18 @@ jobs:
           extra_nix_config: |
             access-tokens = github.com=${{ github.token }}
 
-      - name: Restore the Nix store
-        uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-release-${{ matrix.system }}-${{ github.sha }}
-          restore-prefixes-first-match: nix-release-${{ matrix.system }}-
-          gc-max-store-size-linux: 12G
-          purge: true
-          purge-prefixes: nix-release-${{ matrix.system }}-
-          purge-created: 0
-          purge-primary-key: never
+      # Everything any earlier run built, on any branch or tag, even one that
+      # failed. Nix takes from it whatever is still the same.
+      - name: Fetch earlier builds
+        id: cache
+        run: |
+          dir="$RUNNER_TEMP/build-cache"
+          nix build "github:${{ github.repository }}/${{ github.sha }}#buildCache" --out-link "$RUNNER_TEMP/tool"
+          export PATH="$RUNNER_TEMP/tool/bin:$PATH"
+          nix run --inputs-from "github:${{ github.repository }}/${{ github.sha }}" nixpkgs#oras -- \
+            login ghcr.io --username "${{ github.actor }}" --password-stdin <<<"${{ github.token }}"
+          build-cache pull "$BUILD_CACHE" "$dir"
+          echo "NIX_CONFIG=extra-substituters = file://$dir?trusted=true" >> "$GITHUB_ENV"
 
       - name: Check
         if: runner.os == 'Linux'
@@ -123,6 +127,11 @@ jobs:
           path: result/*
           if-no-files-found: error
           compression-level: 0    # already compressed
+
+      # After a failure too: the next try then starts from what this one built.
+      - name: Keep this run's builds
+        if: ${{ !cancelled() && steps.cache.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/tool/bin/build-cache" push "$BUILD_CACHE" "$RUNNER_TEMP/build-cache"'
 
   publish:
     needs: build

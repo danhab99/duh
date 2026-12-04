@@ -611,6 +611,8 @@
         packages = {
           inherit duhTests cliBans duhDev studioScaffold studioBindings;
           inherit ci duh studio screens;
+          # What CI keeps between runs (see the file).
+          buildCache = import ./nix/build-cache.nix { inherit pkgs; };
           default = duh;
         } // pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
           inherit duhStatic duhWindows studioAppImage;
