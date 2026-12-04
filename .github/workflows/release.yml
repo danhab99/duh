@@ -96,7 +96,9 @@ jobs:
           mkdir try && cd try
           tar -xzf ../result/duh-command-line-linux-*.tar.gz && ./duh --version
           cp -L ../result/duh-studio-linux-*.AppImage studio.AppImage && chmod +x studio.AppImage
-          timeout 180 xvfb-run -a ./studio.AppImage --smoke | tee smoke
+          # With the usual /tmp: Ubuntu's rules don't let an AppImage mount
+          # itself in the folder the first step made for temporary files.
+          env -u TMPDIR timeout 180 xvfb-run -a ./studio.AppImage --smoke | tee smoke
           grep -q "^duh Studio: engine " smoke
 
       - name: Open the downloads (macOS)
