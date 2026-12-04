@@ -1,0 +1,42 @@
+# GitHub sometimes has no free Mac and gives up on a job without starting it.
+# The release then waits: this asks for the job again, until it gets a
+# machine. A job that started and failed, or that someone cancelled, isn't
+# touched. GitHub runs this file from the default branch only.
+
+name: retry
+
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    if: contains(fromJSON('["cancelled", "failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write   # run the job again
+      checks: read     # why it ended
+    steps:
+      - name: Ask again for a machine that wasn't free
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          # GitHub allows 50 attempts; leave some for people.
+          if [ "$ATTEMPT" -ge 40 ]; then echo "giving up after $ATTEMPT attempts"; exit 1; fi
+          jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN/jobs" --jq '.jobs[] | select(.conclusion == "cancelled" or .conclusion == "failure") | .id')
+          for job in $jobs; do
+            if gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then
+              # One at a time: this starts the run again, with the jobs that
+              # need this one, and its end brings us back here for the next.
+              echo "job $job never got a machine; asking again"
+              gh api --method POST "repos/$REPO/actions/jobs/$job/rerun"
+              exit 0
+            fi
+          done
+          echo "every job that ended early had started: nothing to retry"
