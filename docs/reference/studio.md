@@ -12,8 +12,8 @@ same time.
   `%LOCALAPPDATA%\duh-studio`, later starts reuse that. It isn't signed
   yet, so SmartScreen warns the first time: **More info**, then
   **Run anyway**.
-- **macOS 14 and later (experimental):** `duh-studio-mac-m1-or-newer.zip`
-  (or `duh-studio-mac-intel.zip` for an Intel chip) from the releases, or `nix run .#studio` on
+- **macOS 14 and later, on an Apple chip (experimental):**
+  `duh-studio-mac-m1-or-newer.zip` from the releases, or `nix run .#studio` on
   a Mac. duh doesn't pay for an Apple developer account, so macOS blocks the
   download the first time: **System Settings → Privacy & Security → Open
   Anyway** ([more](../../README.md#macos)).

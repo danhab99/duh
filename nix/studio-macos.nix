@@ -24,13 +24,12 @@ let
   engineVersion = flutter.engineVersion;
   # What nixpkgs' compiler, and so every program here, is built for.
   minimumSystem = pkgs.stdenv.hostPlatform.darwinMinVersion;
-  dartArch = if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "x64";
 
   engineZip = path: hash: pkgs.fetchurl {
     url = "https://storage.googleapis.com/flutter_infra_release/flutter/${engineVersion}/${path}";
     inherit hash;
   };
-  # Both are for Intel and Apple silicon alike.
+  # Flutter files both under "x64", but they work on Apple silicon too.
   framework = pkgs.runCommand "flutter-macos-framework-${engineVersion}" {
     src = engineZip "darwin-x64-release/FlutterMacOS.framework.zip"
       "sha256-pbwMp7OZqm8MyVrr+VKvgIg4Ar4uk+F4PXFkXbuf5Yk=";
@@ -62,7 +61,7 @@ let
     nativeBuildInputs = pkgs.lib.optional pkgs.stdenv.isDarwin pkgs.darwin.DarwinTools;
     buildPhase = ''
       runHook preBuild
-    '' + pkgs.lib.optionalString (pkgs.stdenv.hostPlatform.system == "aarch64-darwin") ''
+    '' + pkgs.lib.optionalString pkgs.stdenv.isDarwin ''
       # Flutter's shader compiler for macOS is only made for Intel.
       if ! /usr/bin/arch -x86_64 /usr/bin/true; then
         echo "Building duh Studio on Apple silicon needs Rosetta: softwareupdate --install-rosetta" >&2
@@ -101,7 +100,7 @@ let
     inherit version;
     dontUnpack = true;
     buildPhase = ''
-      ${genSnapshot}/bin/gen_snapshot_${dartArch} --deterministic \
+      ${genSnapshot}/bin/gen_snapshot_arm64 --deterministic \
         --snapshot_kind=app-aot-assembly --assembly=app.S ${kernel}/app.dill
       $CC -c app.S -o app.o
       $CC -dynamiclib -fapplication-extension \

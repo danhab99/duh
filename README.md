@@ -36,11 +36,10 @@ need nothing else installed:
 | `duh-studio-linux-intel-amd.AppImage` | duh Studio, the desktop app, on Linux, on most PCs and laptops: `chmod +x` it and run it |
 | `duh-studio-linux-arm.AppImage` | duh Studio on Linux, on a 64-bit ARM computer |
 | `duh-studio-mac-m1-or-newer.zip` | duh Studio on Macs with an Apple chip: M1 or newer ([experimental](#macos)) |
-| `duh-studio-mac-intel.zip` | duh Studio on Macs with an Intel chip ([experimental](#macos)) |
 | `duh-studio-windows.exe` | duh Studio on Windows 10 and 11: download it and run it |
 | `duh-command-line-windows.exe` | duh's command line on Windows (every kind of place except SFTP) |
 | `duh-command-line-linux-intel-amd.tar.gz`, `duh-command-line-linux-arm.tar.gz` | the command line on any Linux |
-| `duh-command-line-mac-m1-or-newer.tar.gz`, `duh-command-line-mac-intel.tar.gz` | the command line on a Mac ([experimental](#macos)) |
+| `duh-command-line-mac-m1-or-newer.tar.gz` | the command line on Macs with an Apple chip ([experimental](#macos)) |
 
 The Windows app is one file. The first time it starts, it unpacks itself
 into `%LOCALAPPDATA%\duh-studio`, and later starts reuse that. It isn't
@@ -70,7 +69,12 @@ same for the app, or for the command line's `duh` with its path instead:
 xattr -d -r com.apple.quarantine "/Applications/duh Studio.app"
 ```
 
-It needs macOS 14 or later. It's **experimental**: the machines that build it
+It needs a Mac with an Apple chip (M1 or newer) and macOS 14 or later. Intel
+Macs aren't supported: Nix, which builds duh, has dropped them. The last
+release with files for them is
+[0.3.3](https://github.com/danhab99/duh/releases/tag/v0.3.3).
+
+It's **experimental**: the machines that build it
 open it and it works there, but nobody working on duh has a Mac. Reports of
 what works and what doesn't are very welcome.
 

@@ -17,10 +17,6 @@ on:
         description: GitHub's name for it
         type: string
         required: true
-      nix:
-        description: Where to install Nix from, if not the newest
-        type: string
-        default: ""
       release:
         description: Build the release files, and open them
         type: boolean
@@ -46,7 +42,6 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v32
         with:
-          install_url: ${{ inputs.nix }}
           extra_nix_config: |
             access-tokens = github.com=${{ github.token }}
 

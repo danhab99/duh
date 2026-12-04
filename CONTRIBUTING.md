@@ -150,11 +150,15 @@ git tag -a v0.4.0      # subject: the release title; body: the notes
 git push origin v0.4.0
 ```
 
-CI builds `nix build .#ci` from that commit on four machines (Linux and
-macOS, each on x86_64 and ARM) and attaches the files. `.#ci` holds only what
+CI builds `nix build .#ci` from that commit on three machines (Linux on
+x86_64 and ARM, and an Apple silicon Mac) and attaches the files. `.#ci` holds only what
 the machine building it can make: each makes its own app and command line,
 and x86_64 Linux makes the Windows ones too. CI only ever runs Nix; there are no build steps outside the
 flake.
+
+A release has every file or it isn't published. A build that no person has
+tried yet still belongs in it, marked experimental: someone who has that
+computer can then open an issue, or a pull request with the fix.
 
 ## Help wanted
 
