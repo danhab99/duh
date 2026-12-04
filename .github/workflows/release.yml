@@ -28,6 +28,12 @@ on:
 
 permissions: {}
 
+# A newer push to the rehearsal branch replaces the run before it. A release
+# is never interrupted.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   build:
     strategy:
@@ -128,9 +134,10 @@ jobs:
           if-no-files-found: error
           compression-level: 0    # already compressed
 
-      # After a failure too: the next try then starts from what this one built.
+      # After a failure or a cancellation too: the next try then starts from
+      # what this one built.
       - name: Keep this run's builds
-        if: ${{ !cancelled() && steps.cache.outcome == 'success' }}
+        if: ${{ always() && steps.cache.outcome == 'success' }}
         run: '"$RUNNER_TEMP/tool/bin/build-cache" push "$BUILD_CACHE" "$RUNNER_TEMP/build-cache"'
 
   publish:
