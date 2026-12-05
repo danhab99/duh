@@ -23,9 +23,16 @@ pkgs.runCommand "duh-studio-scaffold-${flutter.version}" {
   mkdir $out
   cp -r app/linux app/windows $out/
   chmod -R u+w $out
-  cd $out/windows/runner
 
-  # The name people see: "duh Studio", not the package name.
+  # The name people see: "duh Studio", not the package name. On Linux it's in
+  # the window's own title bar (GNOME, Wayland) or the window manager's.
+  substituteInPlace $out/linux/runner/my_application.cc \
+    --replace-fail 'gtk_header_bar_set_title(header_bar, "duh_studio")' \
+      'gtk_header_bar_set_title(header_bar, "duh Studio")' \
+    --replace-fail 'gtk_window_set_title(window, "duh_studio")' \
+      'gtk_window_set_title(window, "duh Studio")'
+
+  cd $out/windows/runner
   substituteInPlace main.cpp \
     --replace-fail 'window.Create(L"duh_studio",' 'window.Create(L"duh Studio",'
   substituteInPlace Runner.rc \
