@@ -371,7 +371,7 @@
           name = "duh-studio-own-source";
           filter = path: type:
             let base = builtins.baseNameOf path; in
-            !(builtins.elem base [ "target" "build" ".dart_tool" "native" "macos-runner" ])
+            !(builtins.elem base [ "target" "build" ".dart_tool" "native" "macos-runner" "linux-egl" ])
             # Rendered screens, which `screens` below makes.
             && !(base == "out" && builtins.baseNameOf (builtins.dirOf path) == "test_screens");
         };
@@ -477,6 +477,17 @@
           ];
         };
 
+        # The EGL driver Studio has instead of one (see the file).
+        studioNoDisplays = pkgs.runCommandCC "duh-studio-no-displays" {
+          buildInputs = [ pkgs.libglvnd ];
+        } ''
+          mkdir -p $out
+          $CC -O2 -Wall -Werror -shared -fPIC -fvisibility=hidden \
+            ${./studio/linux-egl/no-displays.c} -o $out/libEGL_no_displays.so.0
+          echo '{"file_format_version": "1.0.0", "ICD": {"library_path": "'$out'/libEGL_no_displays.so.0"}}' \
+            > $out/no-displays.json
+        '';
+
         studioLinux = pkgs.flutter.buildFlutterApplication {
           pname = "duh-studio";
           inherit version;
@@ -514,82 +525,80 @@
             install -Dm644 ${./studio/assets/duh-studio.svg} \
               "$out/share/icons/hicolor/scalable/apps/duh-studio.svg"
           '';
-          # Studio brings its own graphics driver and font settings, always, so
-          # it can't matter what the machine has.
+          # Studio uses no graphics driver, and its own font settings, so it
+          # can't matter what the machine has.
           #
-          # Left alone, Nix's OpenGL uses the machine's drivers, from
-          # /run/opengl-driver. Only NixOS has that, and a Mesa there that's
-          # newer than this flake's nixpkgs needs a newer glibc than Studio's
-          # and can't be loaded; either way the app aborted as it started. So
-          # it's this flake's Mesa: Intel, AMD, and software rendering.
-          #
-          # NVIDIA's own driver can't be brought along (it has to match the one
-          # in the machine's kernel), and its X server has no OpenGL to offer
-          # Mesa. There, Flutter draws without OpenGL, on the processor.
+          # It's text, boxes and lines: Flutter draws them on the processor. A
+          # driver was only trouble. The machine's can need a newer glibc than
+          # Studio's and fail to load, NVIDIA's can't be brought along, and
+          # bringing Mesa meant LLVM too, three quarters of all Studio took up.
+          # What Flutter still needs is something to ask (studioNoDisplays).
           #
           # The machine's /etc/fonts can be newer than Studio's fontconfig too,
           # which then complains about every line it doesn't know. Its fonts
           # are still found, for scripts that Studio's own don't cover.
           extraWrapProgramArgs = pkgs.lib.concatStringsSep " " [
+            "--set FLUTTER_LINUX_RENDERER software"
             "--unset __EGL_VENDOR_LIBRARY_DIRS"
-            "--set __EGL_VENDOR_LIBRARY_FILENAMES ${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
-            "--set __GLX_VENDOR_LIBRARY_NAME mesa"
-            "--set LIBGL_DRIVERS_PATH ${pkgs.mesa}/lib/dri"
-            # Mesa looks for GBM and Vulkan drivers too, and would load the
-            # machine's.
-            "--unset GBM_BACKEND"
-            "--set GBM_BACKENDS_PATH ${pkgs.mesa}/lib/gbm"
-            "--unset VK_ICD_FILENAMES"
-            # Nor the add-ons a system registers for every Vulkan program.
-            "--set VK_LOADER_LAYERS_DISABLE ${pkgs.lib.escapeShellArg "~implicit~"}"
-            "--set VK_DRIVER_FILES ${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.${pkgs.stdenv.hostPlatform.parsed.cpu.name}.json"
-            # Where OpenGL on X11 (GLX) finds that Mesa.
-            "--prefix LD_LIBRARY_PATH : ${pkgs.mesa}/lib"
+            "--set __EGL_VENDOR_LIBRARY_FILENAMES ${studioNoDisplays}/no-displays.json"
+            # Nor the machine's for OpenGL on X11, which GTK looks for.
+            "--set __GLX_VENDOR_LIBRARY_NAME none"
             "--set FONTCONFIG_FILE ${studioFonts}"
-            "--run"
-            (pkgs.lib.escapeShellArg ''
-              if [ -e /proc/driver/nvidia/version ]; then
-                export FLUTTER_LINUX_RENDERER="''${FLUTTER_LINUX_RENDERER:-software}"
-              fi
-            '')
           ];
           meta.mainProgram = "duh-studio";
         };
 
-        # The built app starts headless and reaches duh's engine.
+        # `studio-draws COMMAND...`: that Studio reaches duh's engine, and that
+        # its window, on a screen with no graphics card, has a picture in it
+        # (an empty one has a colour or two).
+        studioDraws = pkgs.writeShellApplication {
+          name = "studio-draws";
+          runtimeInputs = with pkgs; [ coreutils gnugrep imagemagick xvfb-run ];
+          text = ''
+            if [ -z "''${STUDIO_DRAWS_SCREEN:-}" ]; then
+              export STUDIO_DRAWS_SCREEN=1
+              exec timeout 180 xvfb-run -a -s "-screen 0 1280x800x24" "$0" "$@"
+            fi
+            "$@" --smoke > log 2>&1 || { cat log; exit 1; }
+            cat log
+            grep -qx "duh Studio: engine ${version}" log
+            "$@" > window.log 2>&1 &
+            app=$!
+            colours=0
+            for _ in $(seq 60); do
+              sleep 1
+              kill -0 "$app" || { cat window.log; echo "duh Studio stopped" >&2; exit 1; }
+              import -window root window.png
+              colours=$(identify -format %k window.png)
+              [ "$colours" -lt 100 ] || break
+            done
+            kill "$app"
+            echo "the window has $colours colours"
+            [ "$colours" -ge 100 ] || { cat window.log; echo "duh Studio's window is empty" >&2; exit 1; }
+            if grep -i fontconfig log window.log; then
+              echo "duh Studio used the machine's font settings" >&2; exit 1
+            fi
+          '';
+        };
+
+        # The built app starts and draws where there's no graphics driver.
         studioSmoke = pkgs.runCommand "duh-studio-smoke" {
-          nativeBuildInputs = [ pkgs.xvfb-run pkgs.coreutils ];
+          closure = pkgs.closureInfo { rootPaths = [ studio ]; };
         } ''
           export HOME=$PWD
-          # The sandbox has no graphics drivers, like a distro other than
-          # NixOS as far as Nix's OpenGL can see. Only the X server is
-          # given Mesa here: the package has to bring its own.
-          LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri \
-          __EGL_VENDOR_LIBRARY_DIRS=${pkgs.mesa}/share/glvnd/egl_vendor.d \
-          LD_LIBRARY_PATH=${pkgs.mesa}/lib \
-            timeout 180 xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" \
-            env -u LIBGL_DRIVERS_PATH -u __EGL_VENDOR_LIBRARY_DIRS -u LD_LIBRARY_PATH \
-            FLUTTER_LINUX_RENDERER=opengl \
-            ${studio}/bin/duh_studio --smoke 2> >(tee errors >&2) | tee $out
-          grep -qx "duh Studio: engine ${version}" $out || { echo "expected engine ${version}" >&2; cat $out; exit 1; }
-          # The engine answers even when the window can't draw.
-          if grep -E "Failed to create OpenGL context|Could not make the context current" errors; then
-            echo "duh Studio has no working OpenGL" >&2; exit 1
+          ${studioDraws}/bin/studio-draws ${studio}/bin/duh-studio
+          if grep -E -- '-(mesa|llvm)-[0-9]' $closure/store-paths; then
+            echo "duh Studio brings a graphics driver along again" >&2; exit 1
           fi
-          # (The sandbox has no /etc/fonts, so look for it in the settings.)
-          if grep -i fontconfig errors || grep '<include[^>]*>/etc/fonts' ${studioFonts}; then
-            echo "duh Studio's font settings aren't its own" >&2; exit 1
-          fi
+          cp window.png $out
         '';
 
-        # Studio starts on a system newer than this flake. There, the machine's
-        # graphics driver needs libraries Studio's can't give it, and its
-        # /etc/fonts has settings Studio's fontconfig doesn't know. 0.3.3
-        # crashed on one. The sandbox can't have such a system, so PRoot shows
-        # the app one: a driver that can't be loaded, at the paths NixOS uses.
-        studioNewerSystem = pkgs.runCommandCC "duh-studio-newer-system" {
-          nativeBuildInputs = [ pkgs.xvfb-run pkgs.proot ];
-        } ''
+        # And on a system newer than this flake. There, the machine's graphics
+        # driver needs libraries Studio's can't give it, and its /etc/fonts has
+        # settings Studio's fontconfig doesn't know. 0.3.3 crashed on one. The
+        # sandbox can't have such a system, so PRoot shows the app one: a
+        # driver that can't be loaded, at the paths NixOS uses.
+        studioNewerSystem = pkgs.runCommandCC "duh-studio-newer-system" { } ''
           export HOME=$PWD
           mkdir -p driver/lib/gbm driver/share/glvnd/egl_vendor.d fonts/conf.d
           echo 'int newer(void) { return 1; }' > newer.c
@@ -604,25 +613,9 @@
           echo '<fontconfig><include>/etc/fonts/conf.d</include></fontconfig>' > fonts/fonts.conf
           echo '<fontconfig><match><edit name="family"><const>newer</const></edit></match></fontconfig>' \
             > fonts/conf.d/48-newer.conf
-
-          cat > app <<EOF
-          #!${pkgs.runtimeShell}
-          unset LIBGL_DRIVERS_PATH __EGL_VENDOR_LIBRARY_DIRS LD_LIBRARY_PATH
-          export FLUTTER_LINUX_RENDERER=opengl
-          exec proot -b $PWD/driver:/run/opengl-driver -b $PWD/fonts:/etc/fonts ${studio}/bin/duh-studio --smoke
-          EOF
-          chmod +x app
-          # Only the X server is given Mesa here.
-          LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri \
-          __EGL_VENDOR_LIBRARY_DIRS=${pkgs.mesa}/share/glvnd/egl_vendor.d \
-          LD_LIBRARY_PATH=${pkgs.mesa}/lib \
-            timeout 180 xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" ./app > log 2>&1 || { cat log >&2; exit 1; }
-          cat log
-          grep -qx "duh Studio: engine ${version}" log
-          if grep -E "Failed to create OpenGL context|Could not make the context current|Fontconfig" log; then
-            echo "duh Studio used the machine's graphics driver or font settings" >&2; exit 1
-          fi
-          cp log $out
+          ${studioDraws}/bin/studio-draws ${pkgs.proot}/bin/proot --kill-on-exit \
+            -b $PWD/driver:/run/opengl-driver -b $PWD/fonts:/etc/fonts ${studio}/bin/duh-studio
+          cp window.png $out
         '';
 
         # The Windows .exe starts under Wine and reaches duh's engine.

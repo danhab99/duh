@@ -280,9 +280,12 @@ Found along the way, fixed as part of the move:
   all built by Nix. Linux is also an AppImage, Windows one `.exe` made on Linux
   (`nix/studio-windows.nix`), and macOS an `.app` made on a Mac without Xcode
   (`nix/studio-macos.nix`). macOS is experimental: nobody working on duh has one.
-- **Nothing from the machine**: on Linux Studio brings its own graphics driver
-  (Mesa) and font settings. The machine's can be newer than Studio can load.
-  NVIDIA's driver can't be brought along, so there Flutter draws without OpenGL.
+- **No graphics card**: on Linux Flutter draws Studio on the processor, so no
+  graphics driver is used, the machine's or one of its own. That keeps out the
+  crashes a driver can bring, and makes Studio about a quarter of the size. It
+  means no effects that need a shader or a blur behind things. Flutter still
+  asks for a display as it starts; `studio/linux-egl` answers that there's none.
+- **Its own font settings**: the machine's can be newer than Studio understands.
 - **Version**: `flake.nix` states it; the builds put it into the app.
 
 ## 7. Testing
