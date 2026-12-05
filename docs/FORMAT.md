@@ -1,4 +1,4 @@
-# How duh stores things
+# How DUH stores things
 
 This describes a space as it sits on disk or in a bucket, for anyone
 writing tools that read or serve spaces (duh.space, backups, viewers).

@@ -2,7 +2,7 @@
 
 Most project folders hold things you don't need versions of: autosaves and
 backups your programs write, renders you can make again, caches. Keep
-them out of duh with a `.duhignore` file, so they don't fill up `look`,
+them out of DUH with a `.duhignore` file, so they don't fill up `look`,
 **Your files** in Studio, or `duh pick .`.
 
 ## Make a .duhignore
@@ -51,12 +51,12 @@ Files and folders whose names start with a dot (`.DS_Store`, `.git`,
 - **Naming a file still picks it.** `duh pick renders/cover.png` picks it
   even if a pattern matches. Use that for the odd exception.
 - **Already-tracked files stay tracked.** Adding a pattern doesn't remove
-  a file duh is already keeping versions of. To stop tracking one but keep
+  a file DUH is already keeping versions of. To stop tracking one but keep
   it on disk: `duh forget <file>`.
 
 ## Sharing your .duhignore
 
-`.duhignore` starts with a dot, so it's hidden too: duh doesn't save it
+`.duhignore` starts with a dot, so it's hidden too: DUH doesn't save it
 unless you ask. To share it with everyone who gets a copy of the space,
 pick it like any file:
 

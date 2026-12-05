@@ -1,14 +1,14 @@
-# duh
+# DUH
 
-**Version control for files that aren't text.** duh keeps every version of
+**Version control for files that aren't text.** DUH keeps every version of
 your Blender scenes, FreeCAD models, GIMP images, audio and video projects.
 Each save stores only the bytes that changed, and you get every version back
 exactly, byte for byte.
 
-duh stands for *deduplicative update helper*. It works like git (saves,
+DUH stands for *deduplicative update helper*. It works like git (saves,
 drafts, history, sharing) but it's built for big binary files and for people
 who don't think in terminals. There's a command line, and a desktop app,
-**duh Studio**, that does the same things in a window.
+**DUH Studio**, that does the same things in a window.
 
 > **Status:** young and single-author. The storage engine is tested hard (see
 > [How we know it works](#how-we-know-it-works)), but the save format may
@@ -33,11 +33,11 @@ need nothing else installed:
 
 | File | For |
 |---|---|
-| `duh-studio-linux-intel-amd.AppImage` | duh Studio, the desktop app, on Linux, on most PCs and laptops: `chmod +x` it and run it |
-| `duh-studio-linux-arm.AppImage` | duh Studio on Linux, on a 64-bit ARM computer |
-| `duh-studio-mac-m1-or-newer.zip` | duh Studio on Macs with an Apple chip: M1 or newer ([experimental](#macos)) |
-| `duh-studio-windows.exe` | duh Studio on Windows 10 and 11: download it and run it |
-| `duh-command-line-windows.exe` | duh's command line on Windows (every kind of place except SFTP) |
+| `duh-studio-linux-intel-amd.AppImage` | DUH Studio, the desktop app, on Linux, on most PCs and laptops: `chmod +x` it and run it |
+| `duh-studio-linux-arm.AppImage` | DUH Studio on Linux, on a 64-bit ARM computer |
+| `duh-studio-mac-m1-or-newer.zip` | DUH Studio on Macs with an Apple chip: M1 or newer ([experimental](#macos)) |
+| `duh-studio-windows.exe` | DUH Studio on Windows 10 and 11: download it and run it |
+| `duh-command-line-windows.exe` | DUH's command line on Windows (every kind of place except SFTP) |
 | `duh-command-line-linux-intel-amd.tar.gz`, `duh-command-line-linux-arm.tar.gz` | the command line on any Linux |
 | `duh-command-line-mac-m1-or-newer.tar.gz` | the command line on Macs with an Apple chip ([experimental](#macos)) |
 
@@ -49,33 +49,33 @@ signed yet, so Windows SmartScreen will warn you the first time: choose
 ### macOS
 
 > [!IMPORTANT]
-> **macOS will block duh the first time you open it. That's expected, and it
+> **macOS will block DUH the first time you open it. That's expected, and it
 > will stay that way.** Apple only stops blocking an app when its developer
-> pays for a yearly Apple developer account, and duh won't. You can read
+> pays for a yearly Apple developer account, and DUH won't. You can read
 > [all of its code](https://github.com/danhab99/duh) and see
 > [how every download is built](.github/workflows/release.yml) instead.
 
-To open duh Studio the first time:
+To open DUH Studio the first time:
 
-1. Unzip it, and move **duh Studio** to Applications.
+1. Unzip it, and move **DUH Studio** to Applications.
 2. Open it. macOS says it can't check it; close that message.
 3. Go to **System Settings → Privacy & Security**, scroll down, and choose
-   **Open Anyway** next to duh Studio.
+   **Open Anyway** next to DUH Studio.
 
 After that it opens like any other app. If you use a terminal, this does the
 same for the app, or for the command line's `duh` with its path instead:
 
 ```bash
-xattr -d -r com.apple.quarantine "/Applications/duh Studio.app"
+xattr -d -r com.apple.quarantine "/Applications/DUH Studio.app"
 ```
 
 It needs a Mac with an Apple chip (M1 or newer) and macOS 14 or later. Intel
-Macs aren't supported: Nix, which builds duh, has dropped them. The last
+Macs aren't supported: Nix, which builds DUH, has dropped them. The last
 release with files for them is
 [0.3.3](https://github.com/danhab99/duh/releases/tag/v0.3.3).
 
 It's **experimental**: the machines that build it
-open it and it works there, but nobody working on duh has a Mac. Reports of
+open it and it works there, but nobody working on DUH has a Mac. Reports of
 what works and what doesn't are very welcome.
 
 Macs can't run AppImages, which are Linux programs; the `.app` is the same
@@ -105,17 +105,17 @@ home.packages = [
 
 ## Documentation
 
-- **New to version control?** [How duh works](docs/concepts.md), then
+- **New to version control?** [How DUH works](docs/concepts.md), then
   [Getting started](docs/getting-started.md), which walks one project from
   its first save to a shared, checked history.
-- **Know git?** [duh for git users](docs/for-git-users.md).
+- **Know git?** [DUH for git users](docs/for-git-users.md).
 - **Everything else:** [the documentation](docs/README.md): guides to
   old versions, drafts, sharing, teamwork, ignoring files and big files,
-  plus a reference for every command and for duh Studio.
+  plus a reference for every command and for DUH Studio.
 
-## duh Studio
+## DUH Studio
 
-![duh Studio: the timeline of saves, and your changed files with what to save](docs/images/main-dark.png)
+![DUH Studio: the timeline of saves, and your changed files with what to save](docs/images/main-dark.png)
 
 One window:
 - your unsaved files at the top;
@@ -132,7 +132,7 @@ and you can use both on one project at once.
 
 ## The command line
 
-duh's words are chosen for artists. If you know git, every git name works
+DUH's words are chosen for artists. If you know git, every git name works
 too.
 
 ```bash
@@ -150,7 +150,7 @@ duh bring-back scene.blend --from final-v1
 duh open --new experiment        # try something on a new draft
 ```
 
-| duh | what it does | git |
+| DUH | what it does | git |
 |---|---|---|
 | `start` | start a space in this folder | `init` |
 | `get <url> [folder]` | copy a space into a new folder | `clone` |
@@ -180,7 +180,7 @@ Run `duh <command> --help` for every option; with the Nix package,
 ## Sharing
 
 A *place* is anywhere a copy of your space can live: a folder, a USB drive,
-a NAS, or cloud storage. There's no server to run, because duh talks to
+a NAS, or cloud storage. There's no server to run, because DUH talks to
 storage directly through [opendal](https://opendal.apache.org):
 
 ```bash
@@ -205,7 +205,7 @@ Options use
 [opendal's names for each service](https://docs.rs/opendal/0.52.0/opendal/services/index.html).
 They're stored **in plain text** in `.duh/config`.
 
-duh never merges. Instead:
+DUH never merges. Instead:
 - `receive` only takes saves that lose nothing, and refuses to run over unsaved
   changes.
 - `send` refuses to drop anyone's saves unless you add `--force`.
@@ -213,7 +213,7 @@ duh never merges. Instead:
 
 ## How it works
 
-**Saves are edit scripts.** duh splits each version of a file into chunks
+**Saves are edit scripts.** DUH splits each version of a file into chunks
 with content-defined chunking: a gear hash finds the cut points, so an edit
 only disturbs the chunks around it. The new version is then stored as an
 edit script against the one before:
@@ -234,7 +234,7 @@ stretches, like an image's empty canvas, still gets cut, so a one-byte edit
 inside it stays small.
 
 **Old versions stay fast.** Rebuilding a version means replaying its edit
-scripts. To stop long histories from getting slow, duh stores one version in
+scripts. To stop long histories from getting slow, DUH stores one version in
 the middle whole as a *solid copy* after every `solid_after` saves of a file
 (default 100). Reading any version then replays at most about that many
 steps.
@@ -288,12 +288,12 @@ at every save and compares them byte for byte. It also:
 just check         # everything, the way CI would
 ```
 
-## Working on duh
+## Working on DUH
 
 ```
 lib/            the engine; every operation lives in lib/src/ops
 cli/            the command line: parse, call lib::ops, print
-studio/         duh Studio (Flutter)
+studio/         DUH Studio (Flutter)
 studio/native/  the Rust bridge Studio loads (flutter_rust_bridge)
 studio/windows/ the one-file Windows launcher
 nix/            how Nix builds everything, including Flutter's platform

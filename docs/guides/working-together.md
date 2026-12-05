@@ -4,10 +4,10 @@ Several people can work on one space through a shared place: a NAS, a
 shared drive, or a cloud bucket everyone can reach. Each person has their
 own copy, saves locally, and sends and receives through the place.
 
-duh never merges. Two people can't both change the same draft and have
-duh combine the results. That's deliberate: there's no meaningful way to
+DUH never merges. Two people can't both change the same draft and have
+DUH combine the results. That's deliberate: there's no meaningful way to
 combine two edited 3D models or Photoshop files byte by byte, and a tool
-that tried would quietly break them. Instead, duh makes sure nobody's
+that tried would quietly break them. Instead, DUH makes sure nobody's
 saves are ever lost, and leaves the choice to you.
 
 ## Setting up
@@ -76,14 +76,14 @@ Ana saves too, then tries to send:
 $ duh send
 error: origin/main has saves you don't; `duh receive origin` first (or --force to discard them)
 $ duh receive
-error: your draft 'main' has saves that origin/main doesn't; duh doesn't merge, so it only receives when nothing would be lost
+error: your draft 'main' has saves that origin/main doesn't; DUH doesn't merge, so it only receives when nothing would be lost
 ```
 
 The drafts have **diverged**: each side has a save the other doesn't.
 Nothing has been lost, and nothing will happen until Ana chooses. Studio
 shows it at the top, and **Choose…** explains the options:
 
-![The diverged choices in duh Studio](../images/diverged-light.png)
+![The diverged choices in DUH Studio](../images/diverged-light.png)
 
 **1. Receive theirs into a new draft.** Keeps both. Ben's saves arrive
 beside Ana's:

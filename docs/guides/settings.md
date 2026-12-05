@@ -28,8 +28,8 @@ name they were made with, since changing them would change their hashes.
 
 ## How big files are stored
 
-When you save, duh cuts each file into pieces at points chosen by its
-content (see [How duh works](../concepts.md#how-saving-only-the-changes-works)),
+When you save, DUH cuts each file into pieces at points chosen by its
+content (see [How DUH works](../concepts.md#how-saving-only-the-changes-works)),
 and stores a new version as "these pieces unchanged, these removed, these
 added". Three settings control that:
 
@@ -45,7 +45,7 @@ the settings in force when it's made.
 
 ### chunk_size: precision against speed
 
-Smaller pieces mean a small edit costs less: change one byte and duh
+Smaller pieces mean a small edit costs less: change one byte and DUH
 stores about one piece. Larger pieces mean fewer of them to keep track of,
 so saving very large files is faster and needs less memory.
 
@@ -68,7 +68,7 @@ around 16 GB. At 64 KB pieces it's about a sixteenth of that. Saving a
 ### solid_after: how fast old versions open
 
 Each version is stored as changes to the one before, so opening an old
-version replays those changes. Every `solid_after` saves of a file, duh
+version replays those changes. Every `solid_after` saves of a file, DUH
 also keeps one version whole, so opening any version replays at most
 about that many steps.
 
@@ -92,15 +92,15 @@ file. Some formats rewrite everything on every save:
 - compressed media (`.mp4`, `.mov`, `.jpg`, `.mp3`);
 - some application formats that compress internally.
 
-duh keeps every version of those correctly, but each costs close to its
+DUH keeps every version of those correctly, but each costs close to its
 full size. Where your program offers it, saving without compression (for
-example an uncompressed `.tar`, or a "don't compress" option) lets duh
+example an uncompressed `.tar`, or a "don't compress" option) lets DUH
 store only what changed.
 
-## How much space is duh using?
+## How much space is DUH using?
 
-Everything duh stores is in the `.duh` folder of your space. Its size on
-disk is the cost of your whole history. duh doesn't delete stored data
+Everything DUH stores is in the `.duh` folder of your space. Its size on
+disk is the cost of your whole history. DUH doesn't delete stored data
 yet, even after you delete a draft or rewind, so the folder only grows;
 clearing out data no save needs is planned.
 

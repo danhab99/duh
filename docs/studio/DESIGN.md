@@ -1,6 +1,6 @@
-# duh Studio — design and plan
+# DUH Studio — design and plan
 
-duh Studio is the desktop app for duh: everything the CLI does, for people
+DUH Studio is the desktop app for DUH: everything the CLI does, for people
 who'd rather not open a terminal. Flutter, standalone, built and launched by
 one command:
 
@@ -18,7 +18,7 @@ up to date as work lands, so it can be picked up across sessions.
 1. **One engine.** The CLI and Studio do things the same way because they run
    the same code: every operation lives in `lib`, and both are thin shells over
    it. Nothing that decides *what happens* lives in the CLI or the app.
-2. **duh's own words.** Spaces, drafts, saves, picks, labels, places, the
+2. **DUH's own words.** Spaces, drafts, saves, picks, labels, places, the
    journal. Never "commit", "branch", "stage" or "push" in the interface.
 3. **Show, don't make people read.** Every change is drawn as a *change strip*
    (the CLI's `=+-` bar, made visual), every save has a time and a face, and
@@ -30,25 +30,25 @@ up to date as work lands, so it can be picked up across sessions.
 
 ---
 
-## 2. What SmartGit teaches (and where duh should differ)
+## 2. What SmartGit teaches (and where DUH should differ)
 
 From SmartGit's design (summarised from general knowledge of the product,
 not a fresh review):
 
-| SmartGit idea | Keep? | For duh |
+| SmartGit idea | Keep? | For DUH |
 |---|---|---|
 | **Files view** filtered by state (changed, untracked, ignored…) | Yes | "Your files": changed / new / missing / picked, unchanged hidden by default |
 | **Single window**: history graph with a "Local Files" row on top | Yes, the core idea | The timeline's top card is *Your files (not saved)*; every save below it |
 | **Journal**: local commits not yet pushed | Yes | Saves not yet sent show a "not sent" mark, and the sync pill counts them |
 | **Branches view** with checkboxes to show in the graph | Simplified | A drafts list; the open draft is highlighted, others show where they split off |
 | **Changes view**: side-by-side text diff | Replaced | Binary files have no lines: a change strip (where bytes were added, removed, kept) plus an image preview when the file is an image |
-| Merge, rebase, cherry-pick, stash, conflict solver | No | duh doesn't merge; diverged drafts get a clear explanation instead |
+| Merge, rebase, cherry-pick, stash, conflict solver | No | DUH doesn't merge; diverged drafts get a clear explanation instead |
 | Dense toolbars, dozens of menu items, tiny type | No | Few, large, labelled actions; a command palette (Ctrl+K) for the rest |
 | Separate Log window | No | One window: selecting a save shows it in place |
 
-### git vs duh, as it affects the GUI
+### git vs DUH, as it affects the GUI
 
-| | git | duh | Consequence |
+| | git | DUH | Consequence |
 |---|---|---|---|
 | History shape | DAG with merges | One parent per save | A timeline, not a graph; drafts drawn as simple lanes |
 | Diffs | Lines of text | Bytes of any file | Change strips with byte counts, not line diffs |
@@ -64,7 +64,7 @@ not a fresh review):
 
 ```
 ┌──────────────────────────────┐   ┌──────────────────────────────┐
-│ duh (CLI)                    │   │ duh Studio (Flutter)         │
+│ duh (CLI)                    │   │ DUH Studio (Flutter)         │
 │ parse args, print results    │   │ screens, state, animation    │
 └──────────────┬───────────────┘   └──────────────┬───────────────┘
                │ Rust calls                       │ Dart ⇄ Rust (flutter_rust_bridge)
@@ -103,7 +103,7 @@ rather than hoped for.
   at the same time.
 - **A lock for writers.** Calls that change a space take an exclusive lock on
   `.duh/lock` (std `File::lock`); readers don't. A second writer waits briefly,
-  then gets a plain error ("another duh is saving in this space").
+  then gets a plain error ("another DUH is saving in this space").
 - **Repo paths in, repo paths out.** Turning "relative to where you are" or a
   glob into repo paths stays in the CLI, because that's about the shell. The
   app passes repo paths directly.
@@ -127,7 +127,7 @@ files aren't read again. The CLI's `look` gets faster too.
 
 ## 4. Audit: what the CLI does that `lib` doesn't
 
-Every command was read. Most of duh's behaviour currently lives in `cli/src`,
+Every command was read. Most of DUH's behaviour currently lives in `cli/src`,
 mixed in with printing. Each item moves to `lib::ops` as a function returning
 data; the CLI keeps only argument parsing, cwd/glob handling and printing.
 
@@ -158,7 +158,7 @@ Found along the way, fixed as part of the move:
 
 - `drafts --set <version>` stores the text it was given without resolving it to a version.
 - `history` and `inspect` print raw Unix timestamps.
-- Two duh processes writing to one space at once aren't prevented (the lock fixes this).
+- Two DUH processes writing to one space at once aren't prevented (the lock fixes this).
 - The `$EDITOR` message file is a fixed path in the temp folder, so two saves at once would collide.
 
 ---
@@ -219,7 +219,7 @@ Found along the way, fixed as part of the move:
    first / discard).
 5. **Sharing**: *Send* and *Receive*. If a draft has diverged, a sheet explains
    it in plain words: "origin has 2 saves you don't, and you have 1 it doesn't;
-   duh never merges". Choices: receive into a new draft, send to a new draft,
+   DUH never merges". Choices: receive into a new draft, send to a new draft,
    or (with a red confirm) overwrite the place's draft.
 6. **Recover**: the journal as a list ("Rewound to 'Fillets', 3 days ago");
    each entry can be opened as a draft.
@@ -258,7 +258,7 @@ Found along the way, fixed as part of the move:
   `Cargo.lock`, and cargo builds into the root `target/`.
 - **Rust side**: built like the CLI, one derivation per crate from a
   `Cargo.nix` made at build time (nixpkgs' `buildRustCrate`; cargo doesn't run), no cargokit.
-  Like the CLI it's built with panic=abort (duh reports errors instead of
+  Like the CLI it's built with panic=abort (DUH reports errors instead of
   panicking), so it links the very same lib build as the CLI; the library
   itself gets thin LTO and is stripped.
 - **Dev shells**: the same crates and Dart packages, from Nix. `CARGO_HOME`
@@ -279,7 +279,7 @@ Found along the way, fixed as part of the move:
 - **Platforms**: Linux (x86_64 and ARM), Windows, and macOS on Apple silicon,
   all built by Nix. Linux is also an AppImage, Windows one `.exe` made on Linux
   (`nix/studio-windows.nix`), and macOS an `.app` made on a Mac without Xcode
-  (`nix/studio-macos.nix`). macOS is experimental: nobody working on duh has one.
+  (`nix/studio-macos.nix`). macOS is experimental: nobody working on DUH has one.
 - **No graphics card**: on Linux Flutter draws Studio on the processor, so no
   graphics driver is used, the machine's or one of its own. That keeps out the
   crashes a driver can bring, and makes Studio about a quarter of the size. It

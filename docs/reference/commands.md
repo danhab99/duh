@@ -1,7 +1,7 @@
 # Commands
 
 Every command, with every option. On the command line,
-`duh <command> --help` prints the same, and with duh installed through Nix
+`duh <command> --help` prints the same, and with DUH installed through Nix
 (or Home Manager), `man duh` and `man duh-<command>` (for example
 `man duh-save`) are the manual pages.
 
@@ -109,7 +109,7 @@ Save a new version of what's picked.
 | `-a, --all` | pick every changed or deleted tracked file first |
 | `--allow-empty` | save even if nothing changed |
 
-Without `-m`, duh opens the editor named in your `EDITOR` environment
+Without `-m`, DUH opens the editor named in your `EDITOR` environment
 variable for the message, as git does. If `EDITOR` isn't set, or with
 `-g`, it writes the message itself and shows it.
 
@@ -292,7 +292,7 @@ is wrong.
 
 ## Exit status and output
 
-duh exits with 0 on success, 1 when a command fails (with the reason on
+DUH exits with 0 on success, 1 when a command fails (with the reason on
 standard error), and 2 when the command itself is mistyped.
 
 Colour, and the live progress bars while picking, are used only when
@@ -300,5 +300,5 @@ output goes to a terminal, and never when the `NO_COLOR` environment
 variable is set.
 
 Only one command changes a space at a time. If another is busy with it
-(a second terminal, or duh Studio), duh waits up to ten seconds for it to
+(a second terminal, or DUH Studio), DUH waits up to ten seconds for it to
 finish.

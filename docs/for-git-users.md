@@ -1,15 +1,15 @@
-# duh for git users
+# DUH for git users
 
-duh's model is git's: content-addressed objects, saves (commits) with one
+DUH's model is git's: content-addressed objects, saves (commits) with one
 parent, drafts (branches) as named pointers, a staging area, labels
 (tags), places (remotes), and a journal (reflog). What's different is
 built for large binary files and for people who don't use git.
 
 ## Every git command still works
 
-duh's commands use plain words, but each git name is accepted too:
+DUH's commands use plain words, but each git name is accepted too:
 
-| git | duh | notes |
+| git | DUH | notes |
 |---|---|---|
 | `git init` | `duh start` | `--bare` for a history-only space to share through |
 | `git clone <url> [dir]` | `duh get <url> [dir]` | any storage URL; `-o key=value` for credentials |
@@ -87,13 +87,13 @@ Dif[=================-+=========================================]
   +23.8 KB  -23.8 KB  =24.1 MB
 ```
 
-There's no text diff, even for text files. duh treats every file the
+There's no text diff, even for text files. DUH treats every file the
 same way.
 
 ### Storage: edit scripts, not whole blobs and packfiles
 
 git stores each version of a file whole, then compresses similar objects
-into packfiles later. duh stores each version as an *edit script* against
+into packfiles later. DUH stores each version as an *edit script* against
 the version before, built from content-defined chunks:
 
 ```
@@ -104,12 +104,12 @@ Only ADDED bytes take new space, from the moment you save. Every 100
 saves of a file (the `solid_after` setting), one version is also stored
 whole as a *solid copy*, so reading an old version never replays more
 than about 100 scripts. There's no `gc` or `repack`. See
-[How duh stores things](FORMAT.md).
+[How DUH stores things](FORMAT.md).
 
 ### Places are storage, not servers
 
-A remote in git needs a git server: SSH, a forge, or `git daemon`. A duh
-place is any storage duh can write to directly: a folder, a USB drive,
+A remote in git needs a git server: SSH, a forge, or `git daemon`. A DUH
+place is any storage DUH can write to directly: a folder, a USB drive,
 S3, Google Cloud Storage, Azure, WebDAV, SFTP, Google Drive, Dropbox and
 [many more](../README.md#sharing). Nothing runs on the other end, and
 the first `send` to an empty location creates the space there.
@@ -145,10 +145,10 @@ you pick it. See [Keeping files out](guides/ignoring-files.md).
 - **No hooks, submodules or sparse checkouts.**
 - **The journal survives deleting a draft.** `duh journal -b <deleted>`
   still lists where it was.
-- **There's a desktop app.** [duh Studio](reference/studio.md) runs the
+- **There's a desktop app.** [DUH Studio](reference/studio.md) runs the
   same engine as the CLI, and the two can work on one space at once.
 
-## A git workflow, in duh
+## A git workflow, in DUH
 
 ```console
 $ duh start

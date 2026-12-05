@@ -2,19 +2,19 @@
 
 This walks one project from nothing to a shared, checked history: a
 FreeCAD model of a bracket, in a folder called `bracket-v3`. Every step is
-shown in **duh Studio**, the desktop app, and as the same command on the
+shown in **DUH Studio**, the desktop app, and as the same command on the
 command line. Use whichever you like; they work on the same space, even at
 the same time.
 
-You'll need duh installed: see [Install](../README.md#install). If you've
-never used version control, [How duh works](concepts.md) explains the
+You'll need DUH installed: see [Install](../README.md#install). If you've
+never used version control, [How DUH works](concepts.md) explains the
 ideas first, in a few minutes.
 
-**The words duh uses:**
+**The words DUH uses:**
 
 | Word | What it is |
 |---|---|
-| **space** | A folder whose files duh keeps every version of |
+| **space** | A folder whose files DUH keeps every version of |
 | **pick** | Choose which files go into your next save |
 | **save** | A version of the files you picked, with a note about what changed |
 | **draft** | A separate line of saves, for trying something without risking the main one |
@@ -25,8 +25,8 @@ ideas first, in a few minutes.
 
 ## 1. Start a space
 
-Open duh Studio and choose **Start a space**, then pick your project folder.
-duh puts a hidden `.duh` folder inside it, and that's where every version
+Open DUH Studio and choose **Start a space**, then pick your project folder.
+DUH puts a hidden `.duh` folder inside it, and that's where every version
 will live. Your own files stay exactly where they are.
 
 ![The welcome screen: Start a space, Get a copy, Open a space](images/tutorial-welcome.png)
@@ -84,7 +84,7 @@ $ duh save -m "First rough shape"
 
 ## 3. Work, then save again
 
-Go back to work. When you save `body.FCStd` in FreeCAD, duh notices. The
+Go back to work. When you save `body.FCStd` in FreeCAD, DUH notices. The
 top card in the timeline, **Your files**, shows what's changed since your
 last save, and each file's strip shows *where*: green was added, red was
 removed, grey is unchanged.
@@ -184,7 +184,7 @@ $ duh drafts
 * snap-fit-hinge
 ```
 
-duh never merges. If the experiment works, keep going on that draft, or
+DUH never merges. If the experiment works, keep going on that draft, or
 bring its files back into `main` with step 5.
 
 ## 7. Share and back up
@@ -213,7 +213,7 @@ More on places, including cloud storage, is in the
 
 ## 8. Recover lost work
 
-Every time a draft moves (a save, a rewind, a receive), duh writes it down
+Every time a draft moves (a save, a rewind, a receive), DUH writes it down
 in the draft's *journal*. If you rewind too far or lose track of an
 experiment, choose **Recover lost work…** in the sidebar: pick the moment
 you want back and **Start a draft here**.
@@ -252,5 +252,5 @@ Everything is intact: every save reads back exactly as it was saved.
 - `duh <command> --help` lists every option on the command line.
 - A `.duhignore` file keeps files out of `look` and `pick`: one pattern per
   line, like `*.FCBak` or `renders/`, and `!` to let one back in.
-- If you know git: every git command name works in duh too. The
+- If you know git: every git command name works in DUH too. The
   [README](../README.md#the-command-line) has the full list.

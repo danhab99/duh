@@ -4,7 +4,7 @@ A **place** is somewhere else a copy of your space lives. You **send**
 your saves to it and **receive** saves from it. The same mechanism covers
 backing up to a drive and working with other people.
 
-There's no server to install or run. duh reads and writes the storage
+There's no server to install or run. DUH reads and writes the storage
 directly: a folder, a USB drive, a NAS, or cloud storage.
 
 ## Back up to a drive or a NAS
@@ -38,11 +38,11 @@ directly: a folder, a USB drive, a NAS, or cloud storage.
    Everything is intact: every save reads back exactly as it was saved.
    ```
 
-In duh Studio: **Add a place to share** at the top (or the **+** beside
+In DUH Studio: **Add a place to share** at the top (or the **+** beside
 **Places** in the sidebar), choose **Folder** and **Browse** to it. Then
 **Send**. The button shows how many saves are waiting to go.
 
-![Adding a place in duh Studio](../images/tutorial-add-place.png)
+![Adding a place in DUH Studio](../images/tutorial-add-place.png)
 
 The backup is a *bare* space: history only, no working files. To get your
 files back from it, see [Get a copy](#get-a-copy).
@@ -65,10 +65,10 @@ $ duh send cloud
 For S3-compatible services that aren't Amazon, add
 `-o endpoint=https://…` with the address your provider gives you.
 
-In duh Studio, choose **S3** in **Add a place**: it asks for the bucket
+In DUH Studio, choose **S3** in **Add a place**: it asks for the bucket
 and path, the endpoint (empty for Amazon), the region and the keys.
 
-**Other storage**: duh can use any of these, through
+**Other storage**: DUH can use any of these, through
 [Apache OpenDAL](https://opendal.apache.org):
 
 | Kind | URL schemes |
@@ -106,7 +106,7 @@ The new folder has every save, opens the same draft, and already has the
 place added as `origin`, so `duh send` and `duh receive` work without
 naming it.
 
-In duh Studio: **Get a copy** on the welcome screen.
+In DUH Studio: **Get a copy** on the welcome screen.
 
 A space published on a web server can be copied straight from it:
 `duh get https://example.com/bracket-v3/.duh my-copy`. Web places are
@@ -121,7 +121,7 @@ $ duh receive         # from origin
 $ duh receive usb
 ```
 
-In duh Studio, **Send** and **Receive** at the top use your first place.
+In DUH Studio, **Send** and **Receive** at the top use your first place.
 The pill shows **↑** saves waiting to send and **↓** saves waiting to
 receive; the **⟳** button checks again. Ctrl+K lists the same actions for
 every place.

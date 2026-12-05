@@ -1,6 +1,6 @@
-# duh Studio
+# DUH Studio
 
-duh Studio is duh's desktop app. It runs the same engine as the command
+DUH Studio is DUH's desktop app. It runs the same engine as the command
 line, so the two always agree, and you can use both on one space at the
 same time.
 
@@ -14,7 +14,7 @@ same time.
   **Run anyway**.
 - **macOS 14 and later, on an Apple chip (experimental):**
   `duh-studio-mac-m1-or-newer.zip` from the releases, or `nix run .#studio` on
-  a Mac. duh doesn't pay for an Apple developer account, so macOS blocks the
+  a Mac. DUH doesn't pay for an Apple developer account, so macOS blocks the
   download the first time: **System Settings → Privacy & Security → Open
   Anyway** ([more](../../README.md#macos)).
 
@@ -23,7 +23,7 @@ To open a folder straight away, pass it on the command line:
 
 ## The window
 
-![duh Studio's main window](../images/tutorial-changes.png)
+![DUH Studio's main window](../images/tutorial-changes.png)
 
 **Top bar**, left to right:
 
@@ -98,6 +98,6 @@ Each space's settings (your name on saves, places) live in that space's
 
 Studio notices changes made outside it, whether by your other programs or
 by `duh` in a terminal, and updates within a moment. Ctrl+R looks again
-straight away. duh lets only one save, send or similar change happen to
+straight away. DUH lets only one save, send or similar change happen to
 a space at a time, so the app and the command line can't trip over each
 other; one waits for the other.

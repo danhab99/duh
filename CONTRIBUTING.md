@@ -1,6 +1,6 @@
-# Contributing to duh
+# Contributing to DUH
 
-Thank you for wanting to help. duh is small, and every kind of
+Thank you for wanting to help. DUH is small, and every kind of
 contribution matters: trying it on your own projects and reporting what
 breaks, fixing docs, packaging it for macOS, or working on the engine.
 
@@ -10,7 +10,7 @@ Open an issue with:
 
 - what you ran (or clicked), and what you expected;
 - what happened, with the exact error;
-- your system, and how you installed duh;
+- your system, and how you installed DUH;
 - for wrong results, `duh check` output, and whether a fresh copy
   (`duh get`) shows the same.
 
@@ -50,7 +50,7 @@ pub. Pass Flutter `--no-pub` (the `just` recipes do).
 | `just build` | build the command line through Nix |
 | `just check` | everything CI runs: every test, `demo.sh`, the app starting on Linux and (under Wine) Windows |
 | `just demo` | run `demo.sh` against the Nix-built binary |
-| `just studio` | run duh Studio |
+| `just studio` | run DUH Studio |
 | `just studio-test` | Studio's tests in the Nix sandbox: the bridge crate's, the widget tests, and the real engine through the bridge |
 | `just studio-screens` | render Studio's screens to `studio/test_screens/out/` |
 | `just docs-screens` | render them with Nix into `docs/images/` |
@@ -82,7 +82,7 @@ or enter a shell.
 ```
 lib/              the engine; every operation lives in lib/src/ops
 cli/              the command line: parse, call lib::ops, print
-studio/           duh Studio (Flutter)
+studio/           DUH Studio (Flutter)
 studio/native/    the Rust bridge Studio loads (flutter_rust_bridge)
 studio/windows/   the one-file Windows launcher
 nix/              how Nix builds crates, checks the runtime ban, makes
@@ -91,16 +91,16 @@ docs/             the documentation
 demo.sh           the standard (below)
 ```
 
-Only duh's own code is committed. What tools write is made by Nix at
+Only DUH's own code is committed. What tools write is made by Nix at
 build time from what is committed:
 
 - the crate graph Nix builds from (`Cargo.nix`), by crate2nix from
   `Cargo.lock` (`nix/cargo-nix.nix`);
-- duh Studio's Dart <-> Rust bindings, by flutter_rust_bridge's codegen
+- DUH Studio's Dart <-> Rust bindings, by flutter_rust_bridge's codegen
   from `studio/native/src/api` (`nix/studio-bindings.nix`), with rustc
   standing in for `cargo expand`;
 - the platform code `flutter create` writes (the Linux and Windows
-  runners), with duh's few changes to it applied (`nix/studio-scaffold.nix`).
+  runners), with DUH's few changes to it applied (`nix/studio-scaffold.nix`).
 
 `just studio-generated` puts the bindings and the platform code into
 `studio/` (git-ignored) for working there with Flutter and cargo.
@@ -117,7 +117,7 @@ the outcome of each one. It rebuilds every file at every save and
 compares them byte for byte, shares through a folder and an S3 server,
 and damages a space on purpose to prove `check` notices.
 
-duh is correct when `demo.sh` honestly passes. Changes that alter
+DUH is correct when `demo.sh` honestly passes. Changes that alter
 behaviour should extend it; a change that makes it fail needs fixing, not
 the demo loosening.
 
@@ -130,8 +130,8 @@ the demo loosening.
   `docs: …`).
 - **Nix builds everything.** Dependencies come through the flake and the
   lock files; don't add steps that need tools installed by hand.
-- **Words matter.** duh is for artists. In anything a person reads, use
-  duh's words (space, pick, save, draft, label, place), not git's.
+- **Words matter.** DUH is for artists. In anything a person reads, use
+  DUH's words (space, pick, save, draft, label, place), not git's.
   Errors should say what happened and what to do next.
 - **The format.** Anything that changes how data is stored must keep
   existing spaces readable, and update [docs/FORMAT.md](docs/FORMAT.md).
@@ -164,10 +164,10 @@ computer can then open an issue, or a pull request with the fix.
 
 ## Help wanted
 
-- **macOS.** Nobody working on duh uses a Mac. The app and the command line
+- **macOS.** Nobody working on DUH uses a Mac. The app and the command line
   should build there with `nix build`, without Xcode, but need someone to use
   them. See the [README](README.md#macos) and `nix/studio-macos.nix`.
-- **Trying duh on real projects**, especially big ones, and reporting
+- **Trying DUH on real projects**, especially big ones, and reporting
   what's slow or confusing.
 - Clearing out stored data no save needs any more (garbage collection),
   sending labels, and fetching only part of a large space.

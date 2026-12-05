@@ -1,12 +1,12 @@
 # Getting old work back
 
-duh keeps every save. This guide covers every way of reaching one: looking
+DUH keeps every save. This guide covers every way of reaching one: looking
 at it, copying a file out of it, putting a file back, undoing saves, and
 recovering work you thought was lost.
 
 **In short:**
 
-| You want to… | In duh Studio | On the command line |
+| You want to… | In DUH Studio | On the command line |
 |---|---|---|
 | see what a save contains | click it in the timeline | `duh inspect <version>` |
 | get a copy of a file as it was | the file's **⋯** › **Save a copy as…** | `duh bring-back <file> --from <version> --as <new name>` |
@@ -17,7 +17,7 @@ recovering work you thought was lost.
 
 ## Naming a version
 
-Anywhere duh asks for a version, any of these work:
+Anywhere DUH asks for a version, any of these work:
 
 | Write | Means |
 |---|---|
@@ -38,11 +38,11 @@ $ duh history --oneline
 
 ## Look at a save
 
-In duh Studio, click any save in the timeline. The right side shows its
+In DUH Studio, click any save in the timeline. The right side shows its
 note, who saved it and when, its labels, and each file in it with its
 change strip. Alt+↑ and Alt+↓ step through saves.
 
-![A save opened in duh Studio](../images/tutorial-save.png)
+![A save opened in DUH Studio](../images/tutorial-save.png)
 
 On the command line, `duh inspect` shows the same:
 
@@ -60,7 +60,7 @@ $ duh bring-back body.FCStd --from final-v1 --as body-final-v1.FCStd
 Brought back body.FCStd as body-final-v1.FCStd
 ```
 
-In duh Studio: open the save, click **⋯** next to the file, and choose
+In DUH Studio: open the save, click **⋯** next to the file, and choose
 **Save a copy as…**. Studio suggests a name with the version in it.
 
 ![Bringing back a file from a save](../images/tutorial-bring-back.png)
@@ -104,7 +104,7 @@ Common uses:
   `duh rewind HEAD~1 --keep-picked`, pick anything else, then save again.
 - **Abandon the last few saves completely:** `duh rewind HEAD~3 --discard`.
 
-In duh Studio: click a save, then **Rewind to here…**. Studio explains
+In DUH Studio: click a save, then **Rewind to here…**. Studio explains
 each option before doing anything.
 
 The saves you rewind past aren't deleted. They're still in the journal,
@@ -113,7 +113,7 @@ below, and a draft can be started from any of them.
 ## Recover lost work
 
 Every time a draft moves (a save, a rewind, a receive, being created),
-duh writes the new position in that draft's **journal**. If a save seems
+DUH writes the new position in that draft's **journal**. If a save seems
 to have vanished, it's there:
 
 ```console
@@ -130,7 +130,7 @@ $ duh drafts recovered 9298ff3be620
 $ duh open recovered
 ```
 
-In duh Studio: **Recover lost work…** at the bottom of the sidebar (or
+In DUH Studio: **Recover lost work…** at the bottom of the sidebar (or
 Ctrl+K, "Recover"). Pick the moment you want and choose
 **Start a draft here**.
 
@@ -158,5 +158,5 @@ $ duh label                       # list labels
 $ duh label -d sent-to-printer    # remove a label (the save stays)
 ```
 
-In duh Studio: click a save, then **Label…**. Labels show in the sidebar;
+In DUH Studio: click a save, then **Label…**. Labels show in the sidebar;
 click one to jump to its save.

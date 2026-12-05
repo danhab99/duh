@@ -10,7 +10,7 @@ to match, so you're always working on exactly one of them.
 
 ## Start a draft and work on it
 
-In duh Studio, open the draft menu at the top of the window and choose
+In DUH Studio, open the draft menu at the top of the window and choose
 **New draft…**. It starts from where you are and opens straight away.
 
 ![The draft menu](../images/tutorial-drafts.png)
@@ -35,7 +35,7 @@ opening it yet:
 $ duh drafts before-fillets final-v1
 ```
 
-In duh Studio, click the save in the timeline and choose
+In DUH Studio, click the save in the timeline and choose
 **Start a draft here**.
 
 ## Switch between drafts
@@ -45,9 +45,9 @@ $ duh open main
 Opened draft main
 ```
 
-In duh Studio, pick the draft from the draft menu or the sidebar.
+In DUH Studio, pick the draft from the draft menu or the sidebar.
 
-Your files change to match the draft you open. Because of that, duh
+Your files change to match the draft you open. Because of that, DUH
 won't switch while you have unsaved changes:
 
 ```console
@@ -60,8 +60,8 @@ with `duh bring-back <file>`.
 
 ## When the experiment works
 
-duh never merges drafts. There's no automatic combining of two Blender
-files, so duh doesn't pretend. You decide what continues:
+DUH never merges drafts. There's no automatic combining of two Blender
+files, so DUH doesn't pretend. You decide what continues:
 
 - **Keep going on the new draft.** Nothing says `main` must be the one
   you use. Rename drafts if it helps: `duh drafts -m main-old` on `main`,
