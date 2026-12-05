@@ -1,4 +1,4 @@
-# duh Studio for macOS, built on a Mac by Nix alone: no Xcode.
+# DUH Studio for macOS, built on a Mac by Nix alone: no Xcode.
 #
 # `flutter build macos` is a front for Xcode. As on Windows (see
 # studio-windows.nix), a Flutter app is just a few pieces, and each can be
@@ -10,9 +10,9 @@
 #      gen_snapshot for macOS and clang, with the flags Flutter's tool uses.
 #   3. The small program that opens the window (studio/macos-runner), compiled
 #      with clang against Flutter's prebuilt FlutterMacOS.framework.
-#   4. duh's engine, as a dylib.
+#   4. DUH's engine, as a dylib.
 #
-# They're put together as "duh Studio.app" and signed ad hoc, which Apple
+# They're put together as "DUH Studio.app" and signed ad hoc, which Apple
 # silicon requires of every program. That isn't a developer's signature:
 # macOS asks before it opens a downloaded copy the first time.
 #
@@ -64,7 +64,7 @@ let
     '' + pkgs.lib.optionalString pkgs.stdenv.isDarwin ''
       # Flutter's shader compiler for macOS is only made for Intel.
       if ! /usr/bin/arch -x86_64 /usr/bin/true; then
-        echo "Building duh Studio on Apple silicon needs Rosetta: softwareupdate --install-rosetta" >&2
+        echo "Building DUH Studio on Apple silicon needs Rosetta: softwareupdate --install-rosetta" >&2
         exit 1
       fi
     '' + ''
@@ -125,7 +125,7 @@ let
     dontFixup = true;
   };
 
-  # 4. duh's engine as a dylib.
+  # 4. DUH's engine as a dylib.
   native = pkgs.runCommand "duh-studio-native-macos-${version}" { } ''
     install -Dm755 ${(studioCrates pkgs toolchain).workspaceMembers.duh_studio_native.build.lib}/lib/libduh_studio_native-*.dylib \
       $out/libduh_studio_native.dylib
@@ -144,21 +144,21 @@ in
     meta.mainProgram = "duh-studio";
   } ''
     mkdir -p $out/Applications $out/bin
-    cp -R "${app}/duh Studio.app" $out/Applications/
+    cp -R "${app}/DUH Studio.app" $out/Applications/
     # Not a link: macOS finds the app's files from the path it was started by.
     cat > $out/bin/duh-studio <<EOF
     #!/bin/sh
-    exec "$out/Applications/duh Studio.app/Contents/MacOS/duh-studio" "\$@"
+    exec "$out/Applications/DUH Studio.app/Contents/MacOS/duh-studio" "\$@"
     EOF
     chmod +x $out/bin/duh-studio
   '';
 
   # For a release: the app alone, zipped with its links kept.
   zip = pkgs.runCommand "duh-studio-macos.zip" { nativeBuildInputs = [ pkgs.zip ]; } ''
-    cp -R "${app}/duh Studio.app" .
-    chmod -R u+w "duh Studio.app"
-    find "duh Studio.app" -exec touch -h -d @315619200 {} +
-    find "duh Studio.app" | LC_ALL=C sort | zip -qXy -@ out.zip
+    cp -R "${app}/DUH Studio.app" .
+    chmod -R u+w "DUH Studio.app"
+    find "DUH Studio.app" -exec touch -h -d @315619200 {} +
+    find "DUH Studio.app" | LC_ALL=C sort | zip -qXy -@ out.zip
     mv out.zip $out
   '';
 }

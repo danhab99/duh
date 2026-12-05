@@ -26,7 +26,7 @@ class Welcome extends StatelessWidget {
                 const _Mark(size: 44),
                 const SizedBox(width: 14),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('duh Studio', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+                  const Text('DUH Studio', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
                   Text('Every version of every file, kept for you.', style: TextStyle(color: p.muted, fontSize: 15)),
                 ]),
                 const Spacer(),
@@ -38,9 +38,9 @@ class Welcome extends StatelessWidget {
                   _BigChoice(
                     icon: Icons.add_rounded,
                     title: 'Start a space',
-                    body: 'Pick a project folder. duh will keep every version of the files in it.',
+                    body: 'Pick a project folder. DUH will keep every version of the files in it.',
                     onTap: () async {
-                      final f = await pickFolder(context, title: 'Which folder should duh look after?', action: 'Start a space here', allowNew: true);
+                      final f = await pickFolder(context, title: 'Which folder should DUH look after?', action: 'Start a space here', allowNew: true);
                       if (f != null) await app.startSpace(f);
                     },
                   ),
@@ -53,7 +53,7 @@ class Welcome extends StatelessWidget {
                   _BigChoice(
                     icon: Icons.folder_open_rounded,
                     title: 'Open a space',
-                    body: 'A folder that already has a duh space in it.',
+                    body: 'A folder that already has a DUH space in it.',
                     onTap: () async {
                       final f = await pickFolder(context, title: 'Open a space', action: 'Open');
                       if (f != null) await app.openSpace(f);
@@ -202,7 +202,7 @@ class _RecentRow extends StatelessWidget {
   }
 }
 
-/// duh's mark: a violet tile with an M-ish stroke.
+/// DUH's mark: a violet tile with an M-ish stroke.
 class _Mark extends StatelessWidget {
   const _Mark({this.size = 28});
   final double size;

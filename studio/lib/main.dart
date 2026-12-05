@@ -18,9 +18,9 @@ Future<void> main(List<String> args) async {
   await RustLib.init(externalLibrary: _engineLibrary());
   final engine = BridgeEngine();
 
-  // `--smoke`: prove the app starts and reaches duh's engine, then exit.
+  // `--smoke`: prove the app starts and reaches DUH's engine, then exit.
   if (args.contains('--smoke')) {
-    stdout.writeln('duh Studio: engine ${engine.version}');
+    stdout.writeln('DUH Studio: engine ${engine.version}');
     exit(0);
   }
 
@@ -33,7 +33,7 @@ Future<void> main(List<String> args) async {
   runApp(StudioApp(app: app));
 }
 
-/// duh's engine: in the app bundle's `lib/` (`Frameworks/` on macOS), else cargo's build output while developing (the workspace's
+/// DUH's engine: in the app bundle's `lib/` (`Frameworks/` on macOS), else cargo's build output while developing (the workspace's
 /// `target/`, at the repository root).
 ExternalLibrary _engineLibrary() {
   final name = Platform.isWindows
@@ -100,7 +100,7 @@ class _StudioAppState extends State<StudioApp> {
 
   Widget _app(ThemeMode mode) {
     return MaterialApp(
-      title: 'duh Studio',
+      title: 'DUH Studio',
       debugShowCheckedModeBanner: false,
       theme: studioTheme(Brightness.light),
       darkTheme: studioTheme(Brightness.dark),

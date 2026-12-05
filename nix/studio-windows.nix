@@ -1,4 +1,4 @@
-# duh Studio for Windows, built on Linux.
+# DUH Studio for Windows, built on Linux.
 #
 # Flutter's own tool only builds Windows apps on Windows, but a Flutter app
 # is just four pieces, and each can be made here:
@@ -10,7 +10,7 @@
 #      job; the output is the same file a Windows machine would make.
 #   3. The small C++ program that opens the window, compiled with MinGW.
 #      It talks to Flutter's prebuilt flutter_windows.dll through its C API.
-#   4. duh's engine, cross-compiled from Rust as a DLL.
+#   4. DUH's engine, cross-compiled from Rust as a DLL.
 #
 # The launcher then packs the whole folder into one .exe.
 { pkgs, version, studioSrc, studioScaffold, studioPubspecLock, crates, studioCrates, launcherCargoNix, toolchain }:
@@ -23,7 +23,7 @@ let
   # pinned nightly (as the Linux build does) with Windows' standard library.
 
   # Flutter's Windows engine, matching the Flutter that builds the Dart code.
-  # The .exe's version resource, from duh's version.
+  # The .exe's version resource, from DUH's version.
   major = lib.versions.major version;
   minor = lib.versions.minor version;
   patch = lib.versions.patch version;
@@ -52,7 +52,7 @@ let
     src = studioSrc;
     pubspecLock = studioPubspecLock;
     # With Flutter's Windows runner in place (from the scaffold) and Windows
-    # turned on, Flutter writes the plugin registrant for duh's packages as
+    # turned on, Flutter writes the plugin registrant for DUH's packages as
     # it builds; the runner below compiles it. Not --no-pub for that reason;
     # pub itself still doesn't run (Nix wrote the package config).
     buildPhase = ''
@@ -99,7 +99,7 @@ let
     cp app.so $out/
   '';
 
-  # 3. The window: Flutter's runner (from the scaffold, with duh's changes)
+  # 3. The window: Flutter's runner (from the scaffold, with DUH's changes)
   #    and the plugin registrant Flutter wrote in step 1, compiled with MinGW.
   icon = pkgs.runCommand "duh-studio-ico" {
     nativeBuildInputs = [ pkgs.librsvg pkgs.imagemagick ];
@@ -142,7 +142,7 @@ let
     '';
   };
 
-  # 4. duh's engine as a DLL.
+  # 4. DUH's engine as a DLL.
   native = pkgs.runCommand "duh-studio-native-windows-${version}" { } ''
     mkdir -p $out/bin
     cp ${(studioCrates win toolchain).workspaceMembers.duh_studio_native.build.lib}/lib/duh_studio_native-*.dll \

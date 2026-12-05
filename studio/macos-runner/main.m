@@ -1,4 +1,4 @@
-// duh Studio's window on macOS.
+// DUH Studio's window on macOS.
 //
 // Flutter's own macOS template is Swift and a .xib, which only Xcode can
 // build. This does the same job in one file that clang alone compiles: an
@@ -43,14 +43,14 @@ int main(int argc, const char* argv[]) {
     app.delegate = delegate;
 
     NSMenu* bar = [[NSMenu alloc] initWithTitle:@""];
-    NSMenu* appMenu = AddMenu(bar, @"duh Studio");
-    [appMenu addItemWithTitle:@"About duh Studio"
+    NSMenu* appMenu = AddMenu(bar, @"DUH Studio");
+    [appMenu addItemWithTitle:@"About DUH Studio"
                        action:@selector(orderFrontStandardAboutPanel:)
                 keyEquivalent:@""];
     [appMenu addItem:[NSMenuItem separatorItem]];
-    [appMenu addItemWithTitle:@"Hide duh Studio" action:@selector(hide:) keyEquivalent:@"h"];
+    [appMenu addItemWithTitle:@"Hide DUH Studio" action:@selector(hide:) keyEquivalent:@"h"];
     [appMenu addItem:[NSMenuItem separatorItem]];
-    [appMenu addItemWithTitle:@"Quit duh Studio" action:@selector(terminate:) keyEquivalent:@"q"];
+    [appMenu addItemWithTitle:@"Quit DUH Studio" action:@selector(terminate:) keyEquivalent:@"q"];
     NSMenu* windowMenu = AddMenu(bar, @"Window");
     [windowMenu addItemWithTitle:@"Minimize"
                           action:@selector(performMiniaturize:)

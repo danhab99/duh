@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# demo.sh — the standard duh must meet.
+# demo.sh — the standard DUH must meet.
 #
 # Walks through everything you can do to a version-controlled file and
 # asserts the outcome of every step. Any mismatch exits non-zero (and fails
@@ -10,7 +10,7 @@
 # Usage: ./demo.sh [test-dir]
 #   With no test-dir, it runs in a fresh temporary folder and prints where.
 #   Unless DUH names a binary, it restarts itself in the flake's `duh` shell,
-#   which provides the Nix-built duh (never one that's merely on PATH),
+#   which provides the Nix-built DUH (never one that's merely on PATH),
 #   rclone and time.
 set -euo pipefail
 
@@ -42,8 +42,8 @@ fail() {
 }
 ok() { green "  ✓ $*"; }
 
-# Wrapper: runs duh under GNU time and prints peak RSS after each command.
-# time stats go to a temp file (-o) so duh's own stdout/stderr are unaffected.
+# Wrapper: runs DUH under GNU time and prints peak RSS after each command.
+# time stats go to a temp file (-o) so DUH's own stdout/stderr are unaffected.
 run() {
     local timefile
     timefile=$(mktemp)
@@ -411,7 +411,7 @@ same_file project "$VERIFICATION_DIR/expected-first" "project matches the first 
 
 section "MISTAKES : duh refuses and explains"
 expect_fail "no files match" pick no-such-file
-expect_fail "isn't a file duh knows" bring-back no-such-file
+expect_fail "isn't a file DUH knows" bring-back no-such-file
 OUTSIDE="${td%/}-outside.bin"
 echo "not in the space" > "$OUTSIDE"
 expect_fail "outside this space" pick "$OUTSIDE"
@@ -625,7 +625,7 @@ done
 part "Part 7: places — a shared hub and real S3"
 # A remote is any store opendal can reach. Here: a bare space in a local
 # directory, then an S3 bucket served over the real S3 protocol by rclone.
-# Copying only ever fast-forwards: duh never merges.
+# Copying only ever fast-forwards: DUH never merges.
 # ===========================================================================
 
 head_of() { (cd "$1" && "$DUH" history -n 1 | plain | awk '/^version /{print $2; exit}'); }

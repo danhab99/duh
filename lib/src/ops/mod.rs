@@ -1,5 +1,5 @@
-//! Every operation duh can do, as plain functions that return data and never
-//! print. The CLI and duh Studio are both thin shells over this module, so
+//! Every operation DUH can do, as plain functions that return data and never
+//! print. The CLI and DUH Studio are both thin shells over this module, so
 //! they behave the same because they run the same code.
 //!
 //! Conventions:
@@ -108,7 +108,7 @@ pub fn open(path: &Path) -> OpResult<Space> {
 pub struct WriteLock(#[allow(dead_code)] File);
 
 /// Wait (up to `patience`) for the right to change the space containing
-/// `path`, so the CLI and duh Studio never write to one space at once.
+/// `path`, so the CLI and DUH Studio never write to one space at once.
 pub fn lock(path: &Path, patience: Duration) -> OpResult<WriteLock> {
     let start = path.to_str().ok_or("that folder's name isn't valid text")?;
     let (metadata_dir, _) = crate::utils::find_duh_dir(start)?;
@@ -125,7 +125,7 @@ pub fn lock(path: &Path, patience: Duration) -> OpResult<WriteLock> {
                 std::thread::sleep(Duration::from_millis(50))
             }
             Err(std::fs::TryLockError::WouldBlock) => {
-                return Err("another duh is changing this space right now; try again in a moment".into())
+                return Err("another DUH is changing this space right now; try again in a moment".into())
             }
             Err(std::fs::TryLockError::Error(e)) => return Err(e.into()),
         }
@@ -174,7 +174,7 @@ mod tests {
         let (dir, _space) = testing::space();
         let held = lock(dir.path(), Duration::from_secs(1)).unwrap();
         let err = lock(dir.path(), Duration::from_millis(200)).err().unwrap();
-        assert!(err.to_string().contains("another duh"));
+        assert!(err.to_string().contains("another DUH"));
         drop(held);
         assert!(lock(dir.path(), Duration::from_millis(200)).is_ok());
     }

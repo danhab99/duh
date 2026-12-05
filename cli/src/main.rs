@@ -78,8 +78,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
     };
 
-    // Commands that change the space wait their turn, so duh Studio and
-    // another duh never write to it at once. Looking never waits.
+    // Commands that change the space wait their turn, so DUH Studio and
+    // another DUH never write to it at once. Looking never waits.
     let read_only = matches!(
         &cli.command,
         Commands::Status(_) | Commands::Diff(_) | Commands::Log(_) | Commands::Show(_) | Commands::Reflog(_) | Commands::Check(_)

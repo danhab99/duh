@@ -3,7 +3,7 @@
 build:
     nix build .#duh
 
-# A quick build of the same binary for working on duh: the release build's
+# A quick build of the same binary for working on DUH: the release build's
 # crates, but no LTO, so rebuilding after an edit takes seconds. Don't ship it.
 build-dev:
     nix build .#duhDev -o result-dev
@@ -20,7 +20,7 @@ generate-test-files outdir size="200000":
 demo_script td="":
     ./demo.sh {{ td }}
 
-# Run demo.sh in the Nix sandbox (the standard duh must meet).
+# Run demo.sh in the Nix sandbox (the standard DUH must meet).
 demo:
     nix build .#checks.x86_64-linux.demo --no-link -L
 
@@ -28,7 +28,7 @@ demo:
 check:
     nix flake check -L
 
-# Print duh's version (flake.nix): the CLI's and duh Studio's.
+# Print DUH's version (flake.nix): the CLI's and DUH Studio's.
 version:
     @nix eval --raw .#version.x86_64-linux
 
@@ -52,7 +52,7 @@ release new:
     echo "To publish it:  git push origin HEAD v{{ new }}"
     echo "To try it on every machine first:  git push origin HEAD:release-targets"
 
-# Put what Nix generates for duh Studio into the tree, for working on it with
+# Put what Nix generates for DUH Studio into the tree, for working on it with
 # Flutter and cargo: the Dart <-> Rust bindings (from studio/native/src/api)
 # and Flutter's platform code. All git-ignored; run again after changing
 # the bridge's API or updating Flutter.
@@ -65,16 +65,16 @@ studio-generated:
       cp -r "$s/linux" studio/ && cp -r "$s/windows/." studio/windows/ && \
       chmod -R u+w studio/lib/src/rust studio/native/src/frb_generated.rs studio/linux studio/windows
 
-# Launch duh Studio, the desktop app (built by Nix).
+# Launch DUH Studio, the desktop app (built by Nix).
 studio:
     nix run .#studio
 
-# duh Studio's tests, in the Nix sandbox: the bridge crate's own tests,
+# DUH Studio's tests, in the Nix sandbox: the bridge crate's own tests,
 # widget tests against a fake engine, and the real engine through the bridge.
 studio-test:
     nix build .#checks.x86_64-linux.studioTest --no-link -L
 
-# Render duh Studio's main screens to studio/test_screens/out/*.png.
+# Render DUH Studio's main screens to studio/test_screens/out/*.png.
 studio-screens:
     cd studio && nix develop ..#studio --command bash -c 'flutter test --no-pub --update-goldens --dart-define=ICONS=$(dirname $(dirname $(readlink -f $(which flutter))))/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf test_screens/screens_test.dart'
 

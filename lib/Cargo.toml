@@ -28,7 +28,7 @@ url = "2.5.8"
 # (object stores, file protocols, cloud drives; http and ipfs for read-only
 # clones). Databases and caches are deliberately left out: caches evict
 # objects and databases cap value sizes, neither of which a repository can
-# survive. The local disk is duh's own (lib/src/store.rs); FTP, FTPS and
+# survive. The local disk is DUH's own (lib/src/store.rs); FTP, FTPS and
 # SFTP are plainwire's; HDFS is reached through WebHDFS.
 opendal-core = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
 # What a program with no async runtime needs from OpenDAL: a blocking HTTP
@@ -66,7 +66,7 @@ opendal-service-webdav = { git = "https://github.com/danhab99/opendal", rev = "6
 opendal-service-webhdfs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
 opendal-service-yandex-disk = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
 
-# duh reports every failure as an error; it doesn't panic. `nix flake check`
+# DUH reports every failure as an error; it doesn't panic. `nix flake check`
 # builds this crate with clippy and fails on any of these outside tests.
 [lints.clippy]
 unwrap_used = "deny"

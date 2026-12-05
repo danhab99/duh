@@ -3,7 +3,7 @@ import 'src/rust/api/types.dart';
 
 export 'src/rust/api/types.dart';
 
-/// Everything the app asks of duh. [BridgeEngine] is the real thing (duh's
+/// Everything the app asks of DUH. [BridgeEngine] is the real thing (duh's
 /// engine through flutter_rust_bridge); tests use a fake.
 abstract class Engine {
   String get version;
@@ -45,7 +45,7 @@ abstract class Engine {
   Future<CheckResult> check(String folder, {String? place});
 }
 
-/// The error text duh gave, without the bridge's wrapping.
+/// The error text DUH gave, without the bridge's wrapping.
 String explain(Object error) {
   var s = error.toString();
   for (final prefix in ['AnyhowException(', 'Exception: ']) {

@@ -76,7 +76,7 @@ void main() {
     expect((await e.check(f, place: 'origin')).problems, isEmpty);
     expect(await e.journal(f, 'main'), isNotEmpty);
 
-    // Errors arrive as duh's own sentences.
+    // Errors arrive as DUH's own sentences.
     try {
       await e.deleteDraft(f, 'main');
       fail('deleting the open draft should fail');

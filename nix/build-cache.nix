@@ -19,8 +19,8 @@ pkgs.writeShellApplication {
     read -ra flags <<< "''${ORAS_FLAGS:-}"
     limit_mb=''${BUILD_CACHE_LIMIT_MB:-4000}
 
-    # Past the limit, the oldest builds go, duh's own first: every change to
-    # duh replaces those, while the crates and tools it's built from stay the
+    # Past the limit, the oldest builds go, DUH's own first: every change to
+    # DUH replaces those, while the crates and tools it's built from stay the
     # same for months. Nix builds again whatever it then misses.
     trim() {
       local size n=0

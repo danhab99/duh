@@ -13,7 +13,7 @@ globwalk = "0.9.1"
 tempfile = "3.25.0"
 clap_mangen = "0.3.4"
 
-# duh reports every failure as an error; it doesn't panic. `nix flake check`
+# DUH reports every failure as an error; it doesn't panic. `nix flake check`
 # builds this crate with clippy and fails on any of these outside tests.
 [lints.clippy]
 unwrap_used = "deny"

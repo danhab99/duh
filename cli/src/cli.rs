@@ -23,7 +23,7 @@ pub struct Cli {
 pub enum Commands {
     // Begin
     /// Start a new space in this folder   [git: init]
-    #[command(name = "start", long_about = "Start a space in the current folder. duh makes a hidden .duh folder here to keep every version in; your files stay where they are and nothing leaves this computer until you send it to a place.\n\nWith --bare the space has no working files, only history: use it for a folder other people send to and get copies from. You rarely need this, since the first send to an empty folder or bucket makes one.", alias = "init")]
+    #[command(name = "start", long_about = "Start a space in the current folder. DUH makes a hidden .duh folder here to keep every version in; your files stay where they are and nothing leaves this computer until you send it to a place.\n\nWith --bare the space has no working files, only history: use it for a folder other people send to and get copies from. You rarely need this, since the first send to an empty folder or bucket makes one.", alias = "init")]
     Init(InitCommand),
 
     /// Get a copy of a space into a new folder   [git: clone]
@@ -36,7 +36,7 @@ pub enum Commands {
     Status(StatusCommand),
 
     /// Compare your files with the last save, or your picks with --picked   [git: diff]
-    #[command(name = "compare", long_about = "Show how much of each file changed, as a bar of 60 columns (`=` kept, `-` removed, `+` added) and the totals. Binary files have no lines, so duh compares bytes; a small edit always shows as at least one column.\n\nBy default this compares your files with what's picked, or with the last save. With --picked it compares what's picked with the last save: what the next save would contain.", alias = "diff")]
+    #[command(name = "compare", long_about = "Show how much of each file changed, as a bar of 60 columns (`=` kept, `-` removed, `+` added) and the totals. Binary files have no lines, so DUH compares bytes; a small edit always shows as at least one column.\n\nBy default this compares your files with what's picked, or with the last save. With --picked it compares what's picked with the last save: what the next save would contain.", alias = "diff")]
     Diff(DiffCommand),
 
     /// Pick files to go into the next save   [git: add]
@@ -48,7 +48,7 @@ pub enum Commands {
     Unstage(UnstageCommand),
 
     /// Save a new version of your picked files   [git: commit]
-    #[command(name = "save", long_about = "Save a new version of what's picked, on the draft you have open. Every tracked file is in the save: the picked ones as you picked them, the rest as they were in the save before. Only the bytes that changed are stored.\n\nWith -a, every changed or deleted tracked file is picked first. Naming one file picks and saves just that file. Without -m, duh opens your EDITOR for the message, or writes one from what changed when EDITOR isn't set (or with -g).", alias = "commit")]
+    #[command(name = "save", long_about = "Save a new version of what's picked, on the draft you have open. Every tracked file is in the save: the picked ones as you picked them, the rest as they were in the save before. Only the bytes that changed are stored.\n\nWith -a, every changed or deleted tracked file is picked first. Naming one file picks and saves just that file. Without -m, DUH opens your EDITOR for the message, or writes one from what changed when EDITOR isn't set (or with -g).", alias = "commit")]
     Commit(CommitCommand),
 
     /// Bring back a file as it was in your picks, the last save, or any version   [git: restore, checkout]
@@ -90,7 +90,7 @@ pub enum Commands {
 
     // Drafts
     /// List, create, rename or delete drafts   [git: branch]
-    #[command(name = "drafts", long_about = "A draft is a line of saves; every space starts with `main`. With no arguments, list drafts, with `*` on the open one. With a name, start a draft at a version (default: where you are) without opening it.\n\n-m renames the open draft, -d deletes another (its journal stays, so its saves can be found again), and -s points the open draft at another version without touching your files. duh never merges drafts.", aliases = ["draft", "branch"])]
+    #[command(name = "drafts", long_about = "A draft is a line of saves; every space starts with `main`. With no arguments, list drafts, with `*` on the open one. With a name, start a draft at a version (default: where you are) without opening it.\n\n-m renames the open draft, -d deletes another (its journal stays, so its saves can be found again), and -s points the open draft at another version without touching your files. DUH never merges drafts.", aliases = ["draft", "branch"])]
     Branch(BranchCommand),
 
     /// Open another draft, swapping your files to match it   [git: switch]
@@ -103,11 +103,11 @@ pub enum Commands {
     Send(SendCommand),
 
     /// Receive new saves from a place   [git: pull]
-    #[command(name = "receive", long_about = "Receive new saves from a place (default: origin) into your draft of the same name, or the one given with --into; --draft picks the draft on the place. Receiving into the open draft updates your files, so it refuses while you have unsaved changes.\n\nReceiving only ever moves your draft forward. duh doesn't merge: if you and the place have both saved, it refuses. Receive into a new draft instead (`--draft main --into theirs`) to keep both.", alias = "pull")]
+    #[command(name = "receive", long_about = "Receive new saves from a place (default: origin) into your draft of the same name, or the one given with --into; --draft picks the draft on the place. Receiving into the open draft updates your files, so it refuses while you have unsaved changes.\n\nReceiving only ever moves your draft forward. DUH doesn't merge: if you and the place have both saved, it refuses. Receive into a new draft instead (`--draft main --into theirs`) to keep both.", alias = "pull")]
     Receive(ReceiveCommand),
 
     /// Manage places your space is shared to (folders, S3, Drive, …)   [git: remote]
-    #[command(name = "places", long_about = "A place is somewhere else a copy of the space lives: a folder, a USB drive, a NAS, or cloud storage (S3, GCS, Azure, WebDAV, SFTP, Google Drive, Dropbox and more). duh writes to it directly; there's no server. Options and credentials for a place are stored in .duh/config in plain text.", aliases = ["place", "remote"])]
+    #[command(name = "places", long_about = "A place is somewhere else a copy of the space lives: a folder, a USB drive, a NAS, or cloud storage (S3, GCS, Azure, WebDAV, SFTP, Google Drive, Dropbox and more). DUH writes to it directly; there's no server. Options and credentials for a place are stored in .duh/config in plain text.", aliases = ["place", "remote"])]
     Remote(RemoteCommand),
 
     /// View or change settings   [git: config]

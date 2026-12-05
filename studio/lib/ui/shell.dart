@@ -129,7 +129,7 @@ Future<void> _openDraft(BuildContext context, AppState app, String name) async {
     await confirm(
       context,
       title: 'Save or bring back your files first',
-      body: 'You have unsaved changes. Opening “$name” would replace your files, so duh won\'t do it until they\'re saved (or brought back as they were).',
+      body: 'You have unsaved changes. Opening “$name” would replace your files, so DUH won\'t do it until they\'re saved (or brought back as they were).',
       action: 'OK',
     );
     return;

@@ -1,7 +1,7 @@
-# duh reports failures as errors instead of panicking. Each crate's
+# DUH reports failures as errors instead of panicking. Each crate's
 # Cargo.toml denies the clippy lints for unwrap, expect, panic!,
 # unreachable!, todo! and unimplemented! ([lints.clippy]); this compiles
-# each of duh's own crates with clippy under its own [lints] table and fails
+# each of DUH's own crates with clippy under its own [lints] table and fails
 # on any of them. Tests are allowed to panic: that's how they fail. The
 # crates they depend on are the ordinary builds (same flags, so the same
 # store paths); only these three are compiled again, with clippy.

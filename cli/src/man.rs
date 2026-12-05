@@ -13,11 +13,11 @@ use crate::cli::Cli;
 
 /// The parts of duh(1) that `--help` doesn't have, in roff.
 const MAIN_PAGE_EXTRA: &str = r#".SH DESCRIPTION
-duh keeps every version of your files: 3D models, images, audio and video
+DUH keeps every version of your files: 3D models, images, audio and video
 projects, anything. Each save stores only the bytes that changed, and every
 version comes back exactly, byte for byte.
 .PP
-A folder whose versions duh keeps is a \fIspace\fR; the versions live in
+A folder whose versions DUH keeps is a \fIspace\fR; the versions live in
 its hidden \fI.duh\fR folder. You \fBpick\fR files for the next save, then
 \fBsave\fR them with a sentence about what changed. Saves form a line
 called a \fIdraft\fR (the first is \fBmain\fR). A \fIlabel\fR names one
@@ -25,7 +25,7 @@ save. A \fIplace\fR is another copy of the space (a folder, a drive, cloud
 storage) that you \fBsend\fR saves to and \fBreceive\fR them from.
 .PP
 Every command also answers to its git name, shown in brackets below.
-duh never merges: sending and receiving only ever move a draft forward.
+DUH never merges: sending and receiving only ever move a draft forward.
 .SH VERSIONS
 Wherever a command takes a version, any of these work:
 .TP
@@ -99,7 +99,7 @@ pub fn write(dir: &Path) -> std::io::Result<()> {
     let version = cmd.get_version().unwrap_or_default().to_string();
 
     // duh(1): clap's title, name, synopsis and commands, then ours.
-    let main = Man::new(cmd.clone()).manual("duh manual").source(format!("duh {}", version));
+    let main = Man::new(cmd.clone()).manual("DUH manual").source(format!("DUH {}", version));
     let mut page = Vec::new();
     main.render_title(&mut page)?;
     main.render_name_section(&mut page)?;
@@ -112,7 +112,7 @@ pub fn write(dir: &Path) -> std::io::Result<()> {
     // duh-<command>(1), and duh-places-<action>(1) and so on.
     fn sub(cmd: &clap::Command, version: &str, dir: &Path) -> std::io::Result<()> {
         for c in cmd.get_subcommands().filter(|c| !c.is_hide_set()) {
-            let man = Man::new(c.clone()).manual("duh manual").source(format!("duh {}", version));
+            let man = Man::new(c.clone()).manual("DUH manual").source(format!("DUH {}", version));
             let mut page = Vec::new();
             man.render(&mut page)?;
             page.write_all(

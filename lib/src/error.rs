@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
-/// Comprehensive error type for duh operations
+/// Comprehensive error type for DUH operations
 #[derive(Debug)]
 pub enum DuhError {
     // Object/Data structure errors

@@ -63,7 +63,7 @@ void main() {
 
   testWidgets('first run offers to start, get or open a space', (tester) async {
     await openApp(tester, FakeEngine(), open: false);
-    expect(find.text('duh Studio'), findsOneWidget);
+    expect(find.text('DUH Studio'), findsOneWidget);
     expect(find.text('Start a space'), findsOneWidget);
     expect(find.text('Get a copy'), findsOneWidget);
     expect(find.text('Open a space'), findsOneWidget);
@@ -130,7 +130,7 @@ void main() {
     expect(find.text('↑1 ↓2 · diverged from origin'), findsOneWidget);
     await tester.tap(find.text('Choose…'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('duh never merges'), findsOneWidget);
+    expect(find.textContaining('DUH never merges'), findsOneWidget);
     await tester.tap(find.text('Receive theirs into a new draft'));
     await tester.pumpAndSettle();
     expect(engine.calls, contains('receive into main-from-origin'));

@@ -21,7 +21,7 @@ pub struct RestoreCommand {
     #[arg(long = "as", value_name = "PATH")]
     pub as_path: Option<String>,
 
-    /// Un-pick instead: take the files out of the next save (= duh unpick)
+    /// Un-pick instead: take the files out of the next save (= DUH unpick)
     #[arg(short = 'S', long = "staged", hide = true)]
     pub staged: bool,
 

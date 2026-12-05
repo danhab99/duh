@@ -1,7 +1,7 @@
 # What the command line's dependency tree may contain. Nix reads this file
 # and checks the CLI's crate graph for every platform below (nix/bans.nix);
 # every build of the CLI fails on a violation. Its tree includes `lib`, so
-# lib must obey this too; duh Studio's bridge, a separate leaf on top of
+# lib must obey this too; DUH Studio's bridge, a separate leaf on top of
 # lib, is not checked. (cargo deny check bans reads it the same way.)
 
 [graph]
@@ -20,14 +20,14 @@ targets = [
 # The command line knows when it will end: it runs one job and exits. It
 # never starts an async runtime, directly or through another crate.
 deny = [
-  { crate = "tokio", reason = "the duh CLI runs no async runtime" },
-  { crate = "async-std", reason = "the duh CLI runs no async runtime" },
-  { crate = "smol", reason = "the duh CLI runs no async runtime" },
-  { crate = "async-executor", reason = "the duh CLI runs no async runtime" },
-  { crate = "async-global-executor", reason = "the duh CLI runs no async runtime" },
-  { crate = "glommio", reason = "the duh CLI runs no async runtime" },
-  { crate = "monoio", reason = "the duh CLI runs no async runtime" },
-  { crate = "tokio-uring", reason = "the duh CLI runs no async runtime" },
+  { crate = "tokio", reason = "the DUH CLI runs no async runtime" },
+  { crate = "async-std", reason = "the DUH CLI runs no async runtime" },
+  { crate = "smol", reason = "the DUH CLI runs no async runtime" },
+  { crate = "async-executor", reason = "the DUH CLI runs no async runtime" },
+  { crate = "async-global-executor", reason = "the DUH CLI runs no async runtime" },
+  { crate = "glommio", reason = "the DUH CLI runs no async runtime" },
+  { crate = "monoio", reason = "the DUH CLI runs no async runtime" },
+  { crate = "tokio-uring", reason = "the DUH CLI runs no async runtime" },
 ]
 # Not what this file is for; keep the report about the bans.
 multiple-versions = "allow"

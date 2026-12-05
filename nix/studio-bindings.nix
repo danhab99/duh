@@ -1,4 +1,4 @@
-# duh Studio's bindings between Dart and Rust, written by
+# DUH Studio's bindings between Dart and Rust, written by
 # flutter_rust_bridge_codegen at build time instead of committed: the Dart
 # side (studio/lib/src/rust) and the Rust side (studio/native/src/
 # frb_generated.rs), from the bridge's API (studio/native/src/api).

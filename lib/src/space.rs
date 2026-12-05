@@ -71,7 +71,7 @@ impl Space {
     pub fn open(filesystem: Store, worktree: Option<PathBuf>) -> SpaceResult<Space> {
         vlog!("space::open");
         if !Space::is_space(&filesystem)? {
-            return Err("no duh space here (the store has no config)".into());
+            return Err("no DUH space here (the store has no config)".into());
         }
         let content = String::from_utf8(filesystem.get("config")?.ok_or("the space has no config")?)?;
         let config = content.parse::<toml::Table>()?;
@@ -254,7 +254,7 @@ impl Space {
         let b = self.get_path_in_worktree(p)?;
         b.into_os_string()
             .into_string()
-            .map_err(|p| format!("{} isn't a name duh can use: it isn't valid text", p.to_string_lossy()).into())
+            .map_err(|p| format!("{} isn't a name DUH can use: it isn't valid text", p.to_string_lossy()).into())
     }
 
     /// Return a list of file paths currently present in the index (cloned).
@@ -762,7 +762,7 @@ impl Space {
         if parts.iter().any(|p| p.is_empty()) {
             return Err(format!("invalid config key '{}'", key).into());
         }
-        // The settings duh reads itself are checked first: a bad one would
+        // The settings DUH reads itself are checked first: a bad one would
         // stop the space from opening, and then it couldn't be set back.
         let whole = |min: i64, what: &str| -> SpaceResult<toml::Value> {
             match value.parse::<i64>() {
@@ -846,7 +846,7 @@ impl Space {
         let store = crate::store::from_url(url_s, &options)?;
         if create && !Space::is_space(&store)? {
             if !store.list("", false)?.is_empty() {
-                return Err(format!("remote '{}' ({}) holds files but no duh space", name, url_s).into());
+                return Err(format!("remote '{}' ({}) holds files but no DUH space", name, url_s).into());
             }
             return Space::init(store, None);
         }

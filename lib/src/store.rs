@@ -5,9 +5,9 @@
 //! keys, injected at construction. The space only ever gets, sets, checks,
 //! lists and deletes keys, so it neither knows nor cares where they live.
 //!
-//! A store is either the local disk, which duh handles itself with plain
+//! A store is either the local disk, which DUH handles itself with plain
 //! blocking file I/O, or a network place reached through an opendal backend
-//! (S3, WebDAV, a cloud drive, …). duh runs no async runtime: opendal's
+//! (S3, WebDAV, a cloud drive, …). DUH runs no async runtime: opendal's
 //! calls are futures, and plainwire's `block_on` waits for each one on the
 //! calling thread. HTTP goes through plainwire's blocking transport, and
 //! FTP, FTPS and SFTP through plainwire's blocking backends.
@@ -229,7 +229,7 @@ fn local_list(root: &Path, prefix: &str, deep: bool, out: &mut Vec<Entry>) -> Sp
 
 // --- Network places -------------------------------------------------------
 
-/// Make duh's network backends known to opendal, and plainwire's blocking
+/// Make DUH's network backends known to opendal, and plainwire's blocking
 /// HTTP transport and credential reader its defaults, once per process.
 fn register_backends() {
     static ONCE: Once = Once::new();
@@ -283,10 +283,10 @@ const NOT_FILESYSTEMS: &[&str] = &[
     "rocksdb", "sled", "sqlite", "surrealdb", "tikv", "vercel-artifacts",
 ];
 
-/// Places duh used to reach whose opendal backends were removed upstream.
+/// Places DUH used to reach whose opendal backends were removed upstream.
 const GONE: &[&str] = &["icloud"];
 
-/// The HDFS namenode's native RPC ports. WebHDFS, which duh speaks, is on
+/// The HDFS namenode's native RPC ports. WebHDFS, which DUH speaks, is on
 /// the namenode's HTTP port instead.
 const HDFS_RPC_PORTS: &[u16] = &[8020, 8022, 9000];
 const WEBHDFS_PORT: u16 = 9870;

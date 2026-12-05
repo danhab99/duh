@@ -152,7 +152,7 @@ class _FolderPickerState extends State<_FolderPicker> {
           if (isSpace)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Chip2('This folder is a duh space', color: p.accent, background: p.accentSoft, icon: Icons.check_rounded),
+              child: Chip2('This folder is a DUH space', color: p.accent, background: p.accentSoft, icon: Icons.check_rounded),
             ),
           Expanded(
             child: Container(
@@ -355,7 +355,7 @@ Future<void> divergedSheet(BuildContext context, AppState app) async {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(
               '$place has ${count(s?.toReceive ?? 0, 'save')} you don\'t have, and you have ${s?.toSend ?? 0} it doesn\'t. '
-              'duh never merges, so nothing happens until you choose.',
+              'DUH never merges, so nothing happens until you choose.',
               style: TextStyle(color: p.muted, height: 1.5),
             ),
             const SizedBox(height: 16),

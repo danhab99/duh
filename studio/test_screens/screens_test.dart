@@ -1,4 +1,4 @@
-// Renders duh Studio's main screens to PNGs with the real fonts, for looking
+// Renders DUH Studio's main screens to PNGs with the real fonts, for looking
 // at the design without a GPU. Not part of `flutter test` (it lives outside
 // test/); run it with `just studio-screens`, which writes test_screens/out/.
 

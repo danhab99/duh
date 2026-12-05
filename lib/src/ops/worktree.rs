@@ -1,4 +1,4 @@
-//! The space's working files: which ones duh considers, writing a version
+//! The space's working files: which ones DUH considers, writing a version
 //! of a file out, and making the folder match a version.
 
 use std::fs;
@@ -30,13 +30,13 @@ pub fn ignore_patterns(space: &Space) -> OpResult<Vec<String>> {
         .collect())
 }
 
-/// True for paths duh never tracks implicitly: anything with a component
+/// True for paths DUH never tracks implicitly: anything with a component
 /// starting with '.' (including `.duh/` itself).
 pub fn is_hidden(repo_path: &str) -> bool {
     repo_path.split('/').any(|c| c.starts_with('.'))
 }
 
-/// Repo paths of every file in the worktree that duh would consider,
+/// Repo paths of every file in the worktree that DUH would consider,
 /// skipping hidden entries and `.duhignore` matches. Sorted.
 pub fn files(space: &Space) -> OpResult<Vec<String>> {
     let root = space.get_path_in_worktree("")?;

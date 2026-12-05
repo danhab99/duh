@@ -1,4 +1,4 @@
-//! Everything duh Studio can ask of duh's engine. Each function takes the
+//! Everything DUH Studio can ask of DUH's engine. Each function takes the
 //! folder of a space (any folder inside it), does one thing through
 //! `lib::ops`, and returns plain data. Functions that change a space take its
 //! writer lock, so the CLI and the app never write at once.
@@ -13,7 +13,7 @@ use crate::core;
 use crate::api::types::*;
 
 
-/// The version of duh's engine this app was built with.
+/// The version of DUH's engine this app was built with.
 #[frb(sync)]
 pub fn engine_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()

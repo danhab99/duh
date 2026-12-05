@@ -58,7 +58,7 @@ jobs:
           build-cache pull "$BUILD_CACHE" "$dir"
           echo "NIX_CONFIG=extra-substituters = file://$dir?trusted=true" >> "$GITHUB_ENV"
 
-      # duh's version is the flake's, and every file gets it from there.
+      # DUH's version is the flake's, and every file gets it from there.
       - name: The tag is the flake's version
         if: startsWith(github.ref, 'refs/tags/')
         run: |
@@ -84,7 +84,7 @@ jobs:
           # With the usual /tmp: Ubuntu's rules don't let an AppImage mount
           # itself in the folder the first step made for temporary files.
           env -u TMPDIR timeout 180 xvfb-run -a ./studio.AppImage --smoke | tee smoke
-          grep -q "^duh Studio: engine " smoke
+          grep -q "^DUH Studio: engine " smoke
 
       - name: Open the downloads (macOS)
         if: inputs.release && runner.os == 'macOS'
@@ -93,10 +93,10 @@ jobs:
           mkdir try && cd try
           tar -xzf ../result/duh-command-line-mac-*.tar.gz && ./duh --version
           ditto -x -k ../result/duh-studio-mac-*.zip .
-          codesign --verify --deep --strict --verbose=2 "duh Studio.app"
-          app="duh Studio.app/Contents/MacOS/duh-studio"
+          codesign --verify --deep --strict --verbose=2 "DUH Studio.app"
+          app="DUH Studio.app/Contents/MacOS/duh-studio"
           "$app" --smoke | tee smoke
-          grep -q "^duh Studio: engine " smoke
+          grep -q "^DUH Studio: engine " smoke
           # And it keeps running with its window open. The picture is for
           # people to look at; macOS may not allow taking it.
           "$app" > log 2>&1 & pid=$!

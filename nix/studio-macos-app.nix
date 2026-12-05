@@ -1,4 +1,4 @@
-# "duh Studio.app", put together from its built pieces (see
+# "DUH Studio.app", put together from its built pieces (see
 # studio-macos.nix) and signed. Nothing in here runs a macOS program, so it
 # works on any system; only its pieces need a Mac.
 { pkgs, version, framework, runner, aot, native, assets, minimumSystem }:
@@ -8,12 +8,12 @@ let
   plist = name: values: pkgs.writeText name (lib.generators.toPlist { escape = true; } values);
   infoPlist = plist "Info.plist" {
     CFBundleDevelopmentRegion = "en";
-    CFBundleDisplayName = "duh Studio";
+    CFBundleDisplayName = "DUH Studio";
     CFBundleExecutable = "duh-studio";
     CFBundleIconFile = "duh-studio";
     CFBundleIdentifier = "dev.duh.studio";
     CFBundleInfoDictionaryVersion = "6.0";
-    CFBundleName = "duh Studio";
+    CFBundleName = "DUH Studio";
     CFBundlePackageType = "APPL";
     CFBundleShortVersionString = version;
     CFBundleVersion = version;
@@ -54,7 +54,7 @@ in
 pkgs.runCommand "duh-studio-macos-app-${version}" {
   nativeBuildInputs = [ pkgs.rcodesign (import ./macos-system-libs.nix { inherit pkgs; }) ];
 } ''
-  app="$out/duh Studio.app"
+  app="$out/DUH Studio.app"
   contents="$app/Contents"
   mkdir -p "$contents/MacOS" "$contents/Resources" "$contents/Frameworks"
   cp ${infoPlist} "$contents/Info.plist"

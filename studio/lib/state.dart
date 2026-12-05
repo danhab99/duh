@@ -289,7 +289,7 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  /// A cheap fingerprint of the folder (names, sizes, times) and of duh's
+  /// A cheap fingerprint of the folder (names, sizes, times) and of DUH's
   /// own records, to notice edits and saves made elsewhere without reading
   /// any file's contents.
   static Future<String> _stat(String root) async {

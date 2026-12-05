@@ -2,7 +2,7 @@
 name = "duh-studio-launcher"
 edition = "2021"
 
-# duh Studio as one .exe: the app's folder rides inside this program, which
+# DUH Studio as one .exe: the app's folder rides inside this program, which
 # unpacks it once per version and starts it. No dependencies.
 [[bin]]
 name = "duh-studio"

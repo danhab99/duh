@@ -1,11 +1,11 @@
 {
-  description = "duh — deduplicative update helper";
+  description = "DUH — deduplicative update helper";
 
   inputs = {
     nixpkgs.url      = "github:NixOS/nixpkgs/nixos-unstable";
     rust-overlay.url = "github:oxalica/rust-overlay";
     flake-utils.url  = "github:numtide/flake-utils";
-    # Packs duh Studio and everything it needs into one AppImage file.
+    # Packs DUH Studio and everything it needs into one AppImage file.
     nix-appimage = {
       # Pinned before 3f60392, whose AppRun mounts the bundle one level too
       # deep (/nix/store/store/…) on machines without a /nix/store, i.e.
@@ -26,7 +26,7 @@
           inherit system overlays;
         };
 
-        # duh's version, the command line's and duh Studio's. It's stated here
+        # DUH's version, the command line's and DUH Studio's. It's stated here
         # and nowhere else (`checks.versions`): the builds below put it into
         # everything that reports it. cargo and Flutter run by hand, in the
         # dev shells, say 0.0.0. `just release` changes it.
@@ -40,7 +40,7 @@
         # it's present, rustc writes paths into it into every binary's panic
         # messages, and the whole toolchain (1.6 GB) lands in the closure.
         buildToolchain = pkgs.rust-bin.nightly.latest.minimal;
-        # The same nightly with Windows' standard library: the CLI and duh
+        # The same nightly with Windows' standard library: the CLI and DUH
         # Studio for Windows both use it, so they share every crate build.
         windowsToolchain = pkgs.rust-bin.nightly.latest.minimal.override {
           targets = [ "x86_64-pc-windows-gnu" ];
@@ -99,7 +99,7 @@
           };
         };
 
-        # The same binary for working on duh: every crate is the release
+        # The same binary for working on DUH: every crate is the release
         # build's (same store paths, already built), but the binary is linked
         # without LTO and compiled in parallel. Rebuilding after an edit to
         # lib takes seconds instead of minutes; don't ship it.
@@ -110,7 +110,7 @@
           mkdir -p $out/bin
           cp "$binary"/bin/* $out/bin/
         '';
-        # duh Studio's bridge to lib, crate by crate. duh reports errors
+        # DUH Studio's bridge to lib, crate by crate. DUH reports errors
         # instead of panicking (checks.panicFree), so like the CLI it's built
         # with panic=abort, and every crate it shares with the CLI is the
         # same build. The library itself gets thin LTO, and is stripped.
@@ -243,7 +243,7 @@
           ${extra.postInstall or ""}
         '';
 
-        # The native build also installs the manual pages, written by duh
+        # The native build also installs the manual pages, written by DUH
         # itself from its command definitions: `man duh`, `man duh-save`, …
         duh = mkDuh pkgs buildToolchain {
           nativeBuildInputs = [ pkgs.installShellFiles ];
@@ -280,7 +280,7 @@
             -C ${cli}/bin -czf $out duh
         '';
 
-        # The git repos every Rust build of duh depends on (see
+        # The git repos every Rust build of DUH depends on (see
         # lib/Cargo.toml): the opendal and reqsign forks, and plainwire. One
         # hash covers all the crates in a repo, fetched once.
         gitDepHashes = {
@@ -289,7 +289,7 @@
           "reqsign-google-3.0.4" = "sha256-5WoLABlMbb/vlVmeAzTF02bXdcPXl0iWhVdvhN9R/kY=";
         };
 
-        # Every crate any of duh's lockfiles names, fetched by Nix from the
+        # Every crate any of DUH's lockfiles names, fetched by Nix from the
         # checksums in those lockfiles, in one folder.
         lockFiles = [
           ./Cargo.lock
@@ -376,7 +376,7 @@
             && !(base == "out" && builtins.baseNameOf (builtins.dirOf path) == "test_screens");
         };
 
-        # duh Studio's screens, rendered from a believable fake project in
+        # DUH Studio's screens, rendered from a believable fake project in
         # light and dark: the README's and the tutorial's pictures.
         # `just docs-screens` copies them into docs/images.
         screens = pkgs.flutter.buildFlutterApplication {
@@ -451,7 +451,7 @@
           cp .dart_tool/*.json $out/
         '';
 
-        # duh Studio, the desktop app: `nix run .#studio`.
+        # DUH Studio, the desktop app: `nix run .#studio`.
         studio = if pkgs.stdenv.isDarwin then studioMacos.package else studioLinux;
 
         # For macOS, as an .app, built on a Mac (see the file).
@@ -509,7 +509,7 @@
           desktopItems = [
             (pkgs.makeDesktopItem {
               name = "duh-studio";
-              desktopName = "duh Studio";
+              desktopName = "DUH Studio";
               genericName = "Version history for your files";
               comment = "Keep every version of every file";
               exec = "duh-studio %f";
@@ -548,7 +548,7 @@
           meta.mainProgram = "duh-studio";
         };
 
-        # `studio-draws COMMAND...`: that Studio reaches duh's engine, and that
+        # `studio-draws COMMAND...`: that Studio reaches DUH's engine, and that
         # its window, on a screen with no graphics card, has a picture in it
         # (an empty one has a colour or two).
         studioDraws = pkgs.writeShellApplication {
@@ -561,22 +561,22 @@
             fi
             "$@" --smoke > log 2>&1 || { cat log; exit 1; }
             cat log
-            grep -qx "duh Studio: engine ${version}" log
+            grep -qx "DUH Studio: engine ${version}" log
             "$@" > window.log 2>&1 &
             app=$!
             colours=0
             for _ in $(seq 60); do
               sleep 1
-              kill -0 "$app" || { cat window.log; echo "duh Studio stopped" >&2; exit 1; }
+              kill -0 "$app" || { cat window.log; echo "DUH Studio stopped" >&2; exit 1; }
               import -window root window.png
               colours=$(identify -format %k window.png)
               [ "$colours" -lt 100 ] || break
             done
             kill "$app"
             echo "the window has $colours colours"
-            [ "$colours" -ge 100 ] || { cat window.log; echo "duh Studio's window is empty" >&2; exit 1; }
+            [ "$colours" -ge 100 ] || { cat window.log; echo "DUH Studio's window is empty" >&2; exit 1; }
             if grep -i fontconfig log window.log; then
-              echo "duh Studio used the machine's font settings" >&2; exit 1
+              echo "DUH Studio used the machine's font settings" >&2; exit 1
             fi
           '';
         };
@@ -588,7 +588,7 @@
           export HOME=$PWD
           ${studioDraws}/bin/studio-draws ${studio}/bin/duh-studio
           if grep -E -- '-(mesa|llvm)-[0-9]' $closure/store-paths; then
-            echo "duh Studio brings a graphics driver along again" >&2; exit 1
+            echo "DUH Studio brings a graphics driver along again" >&2; exit 1
           fi
           cp window.png $out
         '';
@@ -618,17 +618,17 @@
           cp window.png $out
         '';
 
-        # The Windows .exe starts under Wine and reaches duh's engine.
+        # The Windows .exe starts under Wine and reaches DUH's engine.
         studioWindowsSmoke = pkgs.runCommand "duh-studio-windows-smoke" {
           nativeBuildInputs = [ pkgs.wine64 pkgs.xvfb-run pkgs.coreutils ];
         } ''
           export HOME=$PWD WINEPREFIX=$PWD/wine WINEDLLOVERRIDES="mscoree,mshtml="
           timeout 300 xvfb-run -a wine ${studioWindows.exe} --smoke > log 2>&1 || true
-          grep "duh Studio" log | tee $out
-          grep -qx "duh Studio: engine ${version}" $out || { echo "expected engine ${version}" >&2; cat log; exit 1; }
+          grep "DUH Studio" log | tee $out
+          grep -qx "DUH Studio: engine ${version}" $out || { echo "expected engine ${version}" >&2; cat log; exit 1; }
         '';
 
-        # duh Studio as one file for any Linux, with everything it needs inside.
+        # DUH Studio as one file for any Linux, with everything it needs inside.
         studioAppImage = nix-appimage.lib.${system}.mkAppImage {
           program = "${studio}/bin/duh-studio";
           name = "duh-studio.AppImage";
@@ -638,7 +638,7 @@
           };
         };
 
-        # duh Studio for Windows, as one .exe, built here (see the file).
+        # DUH Studio for Windows, as one .exe, built here (see the file).
         studioWindows = import ./nix/studio-windows.nix {
           inherit pkgs version studioSrc studioScaffold studioPubspecLock crates studioCrates launcherCargoNix;
           toolchain = windowsToolchain;
@@ -728,12 +728,12 @@
             CARGO_HOME = cargoHome;
           };
 
-          # What demo.sh needs, with the Nix-built duh.
+          # What demo.sh needs, with the Nix-built DUH.
           duh = pkgs.mkShell {
             buildInputs = with pkgs; [ duh python3 rclone time ];
           };
 
-          # Working on duh Studio: Flutter and Rust. The generated parts
+          # Working on DUH Studio: Flutter and Rust. The generated parts
           # (bindings, Flutter's platform code) come from Nix's builds:
           # `just studio-generated` puts them in the tree.
           # Crates and Dart packages both come from Nix: cargo through

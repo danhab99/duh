@@ -13,7 +13,7 @@ anyhow = "1"
 [dev-dependencies]
 tempfile = "3.25.0"
 
-# duh reports every failure as an error; it doesn't panic. `nix flake check`
+# DUH reports every failure as an error; it doesn't panic. `nix flake check`
 # builds this crate with clippy and fails on any of these outside tests.
 [lints.clippy]
 unwrap_used = "deny"

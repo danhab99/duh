@@ -42,7 +42,7 @@ pub struct SyncStatus {
 
 impl SyncStatus {
     /// Both sides have saves the other lacks: sending or receiving would
-    /// drop someone's work, and duh doesn't merge.
+    /// drop someone's work, and DUH doesn't merge.
     pub fn diverged(&self) -> bool {
         self.to_send > 0 && self.to_receive > 0
     }
@@ -151,7 +151,7 @@ pub fn receive(space: &mut Space, place: &str, draft: Option<&str>, into: Option
     let stats = remote.copy_commit_to(space, after)?;
     if !space.is_ancestor(before, after)? {
         return Err(format!(
-            "your draft '{}' has saves that {}/{} doesn't; duh doesn't merge, so it only receives when nothing would be lost",
+            "your draft '{}' has saves that {}/{} doesn't; DUH doesn't merge, so it only receives when nothing would be lost",
             local, place, remote_draft
         )
         .into());
@@ -281,12 +281,12 @@ mod tests {
         fs::write(busy.path().join("holiday.jpg"), "photo").unwrap();
         space.add_remote("busy", busy.path().to_str().unwrap()).unwrap();
         let err = send(&mut space, "busy", None, false).unwrap_err().to_string();
-        assert!(err.contains("holds files but no duh space"), "{err}");
+        assert!(err.contains("holds files but no DUH space"), "{err}");
         assert_eq!(fs::read_dir(busy.path()).unwrap().count(), 1);
 
         // Getting a copy from a folder with no space says so.
         let to = tempfile::TempDir::new().unwrap();
         let err = get(busy.path().to_str().unwrap(), &to.path().join("copy"), None, false, &[]).unwrap_err().to_string();
-        assert!(err.contains("no duh space") || err.contains("not a duh space") || err.contains("missing config"), "{err}");
+        assert!(err.contains("no DUH space") || err.contains("not a DUH space") || err.contains("missing config"), "{err}");
     }
 }

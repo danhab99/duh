@@ -1,5 +1,5 @@
 name: duh_studio
-description: "duh Studio: the desktop app for duh."
+description: "DUH Studio: the desktop app for DUH."
 publish_to: 'none'
 
 environment:

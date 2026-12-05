@@ -1,6 +1,6 @@
 # A release, every time a tag is pushed.
 #
-# Two steps do duh's work, both on the tagged commit, which Nix fetches
+# Two steps do DUH's work, both on the tagged commit, which Nix fetches
 # straight from GitHub (no checkout, no git): `nix flake check` (the tests,
 # demo.sh, the app starting), then `.#ci`, a folder of every file a release
 # ships that this system builds. They run on each system in the matrix, on
@@ -103,7 +103,7 @@ jobs:
             row "Mac with an Apple chip (M1 or newer). Experimental" duh-command-line-mac-m1-or-newer.tar.gz
             row "Linux on most PCs and laptops (Intel or AMD)" duh-command-line-linux-intel-amd.tar.gz
             row "Linux on a 64-bit ARM computer" duh-command-line-linux-arm.tar.gz
-            printf '\nOn a Mac, **Apple menu → About This Mac** names the chip; duh has no download for Intel ones. On Linux, the command **uname -m** says **x86_64** for Intel or AMD and **aarch64** for ARM.\n'
+            printf '\nOn a Mac, **Apple menu → About This Mac** names the chip; DUH has no download for Intel ones. On Linux, the command **uname -m** says **x86_64** for Intel or AMD and **aarch64** for ARM.\n'
             printf '\n[How to open it the first time](https://github.com/%s#install)\n' "$REPO"
           } >> notes
           gh release create "$TAG" result/* --repo "$REPO" --title "$title" --notes-file notes

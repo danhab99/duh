@@ -1,4 +1,4 @@
-# duh's version is stated once, in flake.nix, and the builds put it into
+# DUH's version is stated once, in flake.nix, and the builds put it into
 # everything that reports it. This fails if a Cargo.toml or pubspec.yaml
 # states one too: it would do nothing but go stale. Read by Nix; nothing runs.
 { pkgs, version, members, pubspec }:

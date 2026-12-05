@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// duh Studio's palette. One set per brightness; widgets read it with
+/// DUH Studio's palette. One set per brightness; widgets read it with
 /// `Palette.of(context)`.
 @immutable
 class Palette extends ThemeExtension<Palette> {

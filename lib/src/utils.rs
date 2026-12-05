@@ -93,7 +93,7 @@ pub fn find_duh_dir(start_path: &str) -> Result<(PathBuf, Option<PathBuf>), Box<
 
         if p.eq(&PathBuf::from("/")) {
             return Err(Box::new(NoSpace {
-                details: String::from("not inside a duh space"),
+                details: String::from("not inside a DUH space"),
             }));
         }
 
@@ -134,7 +134,7 @@ pub fn find_duh_dir(start_path: &str) -> Result<(PathBuf, Option<PathBuf>), Box<
     }
 
     Err(Box::new(NoSpace {
-        details: String::from("not inside a duh space"),
+        details: String::from("not inside a DUH space"),
     }))
 }
 

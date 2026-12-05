@@ -1,6 +1,6 @@
 // An EGL driver with no displays.
 //
-// duh Studio draws on the processor (FLUTTER_LINUX_RENDERER=software) and uses
+// DUH Studio draws on the processor (FLUTTER_LINUX_RENDERER=software) and uses
 // no graphics driver. But Flutter asks EGL for a display as it starts, even
 // then, and the program aborts if no EGL driver is installed to answer. This
 // is that driver, for libglvnd, which is what libEGL is: it says it knows X11

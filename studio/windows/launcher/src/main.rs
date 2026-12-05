@@ -1,6 +1,6 @@
-//! duh Studio for Windows as a single file.
+//! DUH Studio for Windows as a single file.
 //!
-//! Flutter's Windows apps are a folder: the program, the engine DLL, duh's
+//! Flutter's Windows apps are a folder: the program, the engine DLL, DUH's
 //! engine DLL and a `data/` folder. This launcher carries that folder inside
 //! itself. On first start it unpacks it to
 //! `%LOCALAPPDATA%\duh-studio\<version>\`, then runs the app from there, passing
@@ -25,7 +25,7 @@ fn main() {
     let code = match run() {
         Ok(code) => code,
         Err(e) => {
-            eprintln!("duh Studio could not start: {e}");
+            eprintln!("DUH Studio could not start: {e}");
             1
         }
     };

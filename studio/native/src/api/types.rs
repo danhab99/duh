@@ -1,4 +1,4 @@
-//! Data duh Studio gets from the engine. Hashes are hex strings; sizes and
+//! Data DUH Studio gets from the engine. Hashes are hex strings; sizes and
 //! times are `i64` (times in seconds since 1970, UTC).
 
 /// A space that's open.

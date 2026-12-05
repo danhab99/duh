@@ -39,7 +39,7 @@ pub fn bring_back(
         } else if from.is_some() {
             return Err(format!("'{}' isn't in that version", p).into());
         } else {
-            return Err(format!("'{}' isn't a file duh knows", p).into());
+            return Err(format!("'{}' isn't a file DUH knows", p).into());
         };
 
         let dest = match as_path {
@@ -156,7 +156,7 @@ mod tests {
         let from = ObjectReference::Hash(first);
         bring_back(&mut space, &["a.bin".into()], Some(&from), Some(&copy)).unwrap();
         assert_eq!(fs::read(&copy).unwrap(), a);
-        assert!(bring_back(&mut space, &["nope".into()], None, None).unwrap_err().to_string().contains("isn't a file duh knows"));
+        assert!(bring_back(&mut space, &["nope".into()], None, None).unwrap_err().to_string().contains("isn't a file DUH knows"));
 
         forget(&mut space, &["moved/a.bin".into()]).unwrap();
         assert!(dir.path().join("moved/a.bin").exists());
