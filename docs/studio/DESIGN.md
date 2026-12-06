@@ -291,12 +291,12 @@ comes forward anywhere: only the notification, which the system holds.
 |---|---|---|---|
 | Windows | Studio's window, centred on the monitor you're using, on top. Asks for the keyboard with Alt held, which Windows requires of an app you weren't typing in | It stays on top, the taskbar button flashes, and a notification says it's there; clicking it brings Studio forward. Windows' notifications have no buttons for an app not registered with it | Focus Assist's quiet hours, a presentation or a full-screen app: only the notification |
 | macOS 14+ | Studio's window, centred on the screen with the keyboard, floating | It floats and waits, and a notification with **Save** and **Open DUH Studio** says it's there. Permission to notify is asked when quick save is turned on | Nothing tells an app like Studio whether a Focus mode is on; the notification follows it by itself, the card doesn't |
-| Linux, X11 | Studio's window, centred on the monitor you're using. It becomes a dialog for the moment, which tiling window managers (i3, bspwm…) float; afterwards it goes back to its own workspace, by name on i3, which deletes empty workspaces | A notification with **Save** and **Open DUH Studio** | Read from the notification service (the standard property, dunst, mako, SwayNotificationCenter) or GNOME's setting: only the notification |
+| Linux, X11 | Studio's window, centred on the monitor you're using, on top. A tiling window manager (i3, bspwm…) may keep it tiled; its own rules are the way to change that (on i3: `for_window [class="Dev.duh.duh_studio"]`) | A notification with **Save** and **Open DUH Studio** | Read from the notification service (the standard property, dunst, mako, SwayNotificationCenter) or GNOME's setting: only the notification |
 | Linux, Wayland with overlays (KDE, Sway, Hyprland) | Wayland lets no app move its window, so Studio shows a card of its own over everything (wlr-layer-shell), in Studio's colors, with the keyboard; the desktop centres it on the screen in use | — (an overlay is given the keyboard) | The same as X11 |
 | Linux, Wayland without (GNOME) | — | A notification with **Save** and **Open DUH Studio**; clicking it hands Studio the token that lets it come forward | The same as X11 |
 
-How far each was tried: X11 under openbox and i3 (the card, the keyboard
-coming back, a stray Enter making no save, the workspace coming back);
+How far each was tried: X11 under openbox (the card, the keyboard coming
+back, a stray Enter making no save);
 Wayland under sway (its own card took the keyboard, a typed message and
 Enter saved, Escape gave the keyboard back), under weston with dunst (the
 notification's Save saved) and under sway with dunst paused (no card, the
