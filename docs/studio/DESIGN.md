@@ -243,6 +243,12 @@ file triggers a quick save when all of these hold:
   `.~lock.…` files, `.DS_Store`, `Thumbs.db`, or anything in an autosave folder;
 - you haven't said "don't ask" for it.
 
+It's off unless turned on: the bookmark button in the top bar (lit when
+on, its tooltip saying what quick save does) or the palette's "Turn on
+quick save" turns it on for every space, kept in Studio's settings. Off,
+nothing is offered or saved from an editor, not even files set to
+"always".
+
 Files saved in the same moment go into one quick save. Saving again while
 it's open adds to it rather than opening a second. Only the space that's
 open in Studio is watched, and only while Studio is running.

@@ -4,6 +4,8 @@ import 'package:duh_studio/quick_save.dart';
 import 'package:duh_studio/state.dart';
 import 'package:duh_studio/ui/quick_save.dart';
 import 'package:duh_studio/window.dart';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +32,7 @@ Future<AppState> openApp(WidgetTester tester, FakeEngine engine, {StudioWindow? 
   tester.view.physicalSize = const Size(1440, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final app = AppState(engine, persist: false, watch: false, window: window);
+  final app = AppState(engine, persist: false, watch: false, window: window)..quickSaveOn = true;
   await tester.pumpWidget(StudioApp(app: app));
   await app.openSpace('/tmp/fake-space');
   await tester.pumpAndSettle();
@@ -125,6 +127,60 @@ void main() {
         '/two': 3,
       });
       expect(c.inSpace('/one'), {'b.psd': QuickSaveChoice.never});
+    });
+  });
+
+  group('the switch', () {
+    test('it is off until turned on', () {
+      expect(AppState(FakeEngine(), persist: false, watch: false).quickSaveOn, isFalse);
+    });
+
+    testWidgets('turned off in the top bar, nothing is offered or saved; on again, it is', (tester) async {
+      final engine = FakeEngine(files: {'scene.blend': WorkState.changed, 'poster.psd': WorkState.changed});
+      final app = await openApp(tester, engine);
+      app.quickSaveChoices.set('/tmp/fake-space', 'poster.psd', QuickSaveChoice.always);
+      await tester.tap(find.byIcon(Icons.bookmark_added_rounded));
+      await tester.pumpAndSettle();
+      expect(app.quickSaveOn, isFalse);
+      await app.noticeSaved(['scene.blend', 'poster.psd']);
+      await tester.pumpAndSettle();
+      expect(app.quickSave, isNull);
+      expect(engine.calls, isEmpty, reason: 'not even the file set to always');
+
+      await tester.tap(find.byIcon(Icons.bookmark_border_rounded));
+      await tester.pumpAndSettle();
+      await app.noticeSaved(['scene.blend']);
+      await tester.pumpAndSettle();
+      expect(find.text('Save scene.blend in DUH?'), findsOneWidget);
+    });
+
+    testWidgets('turning it off closes an open card, and the palette turns it on', (tester) async {
+      final engine = FakeEngine(files: {'scene.blend': WorkState.changed});
+      final app = await openApp(tester, engine);
+      await app.noticeSaved(['scene.blend']);
+      await tester.pumpAndSettle();
+      await app.setQuickSaveOn(false);
+      await tester.pumpAndSettle();
+      expect(find.byType(QuickSaveCard), findsNothing);
+      final on = commandsFor(app).firstWhere((c) => c.title.startsWith('Turn on quick save'));
+      await on.run(tester.element(find.byType(StudioApp)));
+      expect(app.quickSaveOn, isTrue);
+    });
+
+    test('it stays on or off after a restart, beside the appearance', () async {
+      final dir = Directory.systemTemp.createTempSync('duh-studio-settings');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final first = AppState(FakeEngine(), configDir: dir.path, watch: false);
+      await first.setAppearance(ThemeMode.dark);
+      await first.setQuickSaveOn(true);
+      final again = AppState(FakeEngine(), configDir: dir.path, watch: false);
+      await again.loadSettings();
+      expect(again.quickSaveOn, isTrue);
+      expect(again.appearance.value, ThemeMode.dark);
+      await again.setQuickSaveOn(false);
+      final third = AppState(FakeEngine(), configDir: dir.path, watch: false);
+      await third.loadSettings();
+      expect(third.quickSaveOn, isFalse);
     });
   });
 

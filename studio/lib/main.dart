@@ -200,6 +200,11 @@ List<Command> commandsFor(AppState app) {
       (ThemeMode.system, 'the system\'s', Icons.brightness_auto_outlined),
     ])
       if (app.appearance.value != mode) Command('Use $name appearance', (_) => app.setAppearance(mode), icon: icon),
+    Command(
+      app.quickSaveOn ? 'Turn off quick save' : 'Turn on quick save: offer a save when a file is saved in its editor',
+      (_) => app.setQuickSaveOn(!app.quickSaveOn),
+      icon: app.quickSaveOn ? Icons.bookmark_border_rounded : Icons.bookmark_added_rounded,
+    ),
     for (final MapEntry(key: path, value: choice) in app.quickSaveChoices.inSpace(app.folder!).entries)
       Command(
         choice == QuickSaveChoice.always

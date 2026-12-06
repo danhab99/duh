@@ -68,6 +68,7 @@ class TopBar extends StatelessWidget {
         const SizedBox(width: 10),
         _HealthBadge(app: app),
         const SizedBox(width: 4),
+        QuickSaveButton(app: app),
         AppearanceButton(app: app),
         const SizedBox(width: 4),
         _PaletteButton(onTap: onPalette),

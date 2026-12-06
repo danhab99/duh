@@ -84,6 +84,8 @@ class AppState extends ChangeNotifier {
   String _signature = '';
 
   // Quick save
+  /// Offer a save when a file is saved in its editor. Off unless turned on.
+  bool quickSaveOn = false;
   QuickSaveChoices quickSaveChoices = QuickSaveChoices();
   QuickSave? quickSave;
 
@@ -139,6 +141,7 @@ class AppState extends ChangeNotifier {
       if (!await f.exists()) return;
       final json = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
       appearance.value = ThemeMode.values.firstWhere((m) => m.name == json['appearance'], orElse: () => ThemeMode.system);
+      quickSaveOn = json['quickSave'] == true;
     } catch (_) {
       // A broken settings file means defaults, not a broken app.
     }
@@ -152,10 +155,26 @@ class AppState extends ChangeNotifier {
 
   Future<void> setAppearance(ThemeMode mode) async {
     appearance.value = mode;
+    await _saveSettings();
+  }
+
+  /// Turn quick save on or off. Off closes an open card; nothing is
+  /// offered or saved from an editor until it's on again.
+  Future<void> setQuickSaveOn(bool on) async {
+    quickSaveOn = on;
+    notifyListeners();
+    if (!on && quickSave != null) await closeQuickSave();
+    await _saveSettings();
+  }
+
+  Future<void> _saveSettings() async {
     if (!persist) return;
     try {
       await Directory(_configDir).create(recursive: true);
-      await File('$_configDir/settings.json').writeAsString(jsonEncode({'appearance': mode.name}));
+      await File('$_configDir/settings.json').writeAsString(jsonEncode({
+        'appearance': appearance.value.name,
+        'quickSave': quickSaveOn,
+      }));
     } catch (_) {}
   }
 
@@ -623,7 +642,7 @@ class AppState extends ChangeNotifier {
   /// saved later join.
   Future<void> noticeSaved(Iterable<String> paths) async {
     final root = folder;
-    if (root == null) return;
+    if (root == null || !quickSaveOn) return;
     final shown = {for (final w in workFiles) w.path: w};
     final fresh = [
       for (final p in paths)

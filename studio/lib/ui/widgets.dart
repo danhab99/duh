@@ -291,3 +291,23 @@ class AppearanceButton extends StatelessWidget {
     );
   }
 }
+
+/// Turns quick save on and off: when on, saving a file in its editor
+/// offers a save in DUH. Lit when on.
+class QuickSaveButton extends StatelessWidget {
+  const QuickSaveButton({super.key, required this.app});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final on = app.quickSaveOn;
+    return IconButton(
+      tooltip: on
+          ? 'Quick save is on: when you save a file in its editor, DUH offers to save it too. Click to turn it off'
+          : 'Quick save is off. Click to have DUH offer a save whenever you save a file in its editor',
+      onPressed: () => app.setQuickSaveOn(!on),
+      icon: Icon(on ? Icons.bookmark_added_rounded : Icons.bookmark_border_rounded, size: 18, color: on ? p.accent : p.muted),
+    );
+  }
+}
