@@ -120,7 +120,7 @@ let
     buildPhase = ''
       $CC -fobjc-arc -O2 -Wall -I${../studio/window/macos} \
         main.m ${../studio/window/macos}/window_card.m -o duh-studio \
-        -F${framework} -framework FlutterMacOS -framework Cocoa \
+        -F${framework} -framework FlutterMacOS -framework Cocoa -framework UserNotifications \
         -Wl,-rpath,@executable_path/../Frameworks
     '';
     installPhase = "install -Dm755 duh-studio $out/duh-studio";
