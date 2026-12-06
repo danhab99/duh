@@ -70,6 +70,10 @@ class WorkInspectorState extends State<WorkInspector> {
     final files = app.workFiles;
     final picked = app.pickedCount;
     final allPicked = files.isNotEmpty && files.every((f) => f.picked != PickedKind.none && f.state != WorkState.changed);
+    // With nothing picked, Save picks every changed file first, so DUH's
+    // suggestion now ("Nothing changed") isn't the one the save will get.
+    // Its first line then is known: "Update" and how many files.
+    final suggestion = picked == 0 && files.isNotEmpty ? 'Update ${count(files.length, 'file')}' : this.suggestion;
     return Padding(
       padding: const EdgeInsets.all(22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

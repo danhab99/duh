@@ -107,6 +107,19 @@ void main() {
     expect(engine.calls, contains('save Update 2 files'));
   });
 
+  testWidgets('with nothing picked, the message hint names the save Save will make', (tester) async {
+    final engine = FakeEngine(files: {'body.FCStd': WorkState.changed, 'hinge.FCStd': WorkState.new_});
+    await openApp(tester, engine);
+    expect(find.text('Leave it empty to use “Update 2 files”'), findsOneWidget);
+    expect(find.textContaining('Nothing changed'), findsNothing);
+    // Once something is picked, Save takes only that, and DUH's own
+    // suggestion is the one.
+    await tester.tap(find.text('body.FCStd').first);
+    await tester.pumpAndSettle();
+    expect(engine.calls, contains('pick body.FCStd'));
+    expect(find.text('Leave it empty to use “Update 1 file”'), findsOneWidget);
+  });
+
   testWidgets('a save shows its files and can be rewound to', (tester) async {
     final engine = FakeEngine(saves: [FakeEngine.aSave('b2', 'Fillets on every edge', labels: ['final-v2']), FakeEngine.aSave('a1', 'First')]);
     await openApp(tester, engine);

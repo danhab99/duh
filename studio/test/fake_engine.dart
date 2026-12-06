@@ -77,7 +77,9 @@ class FakeEngine implements Engine {
   }
 
   @override
-  Future<String> suggestMessage(String folder) async => 'Update ${picked.length} file${picked.length == 1 ? '' : 's'}';
+  Future<String> suggestMessage(String folder) async =>
+      // As DUH does: the picked files, or this when none are.
+      picked.isEmpty ? 'Nothing changed' : 'Update ${picked.length} file${picked.length == 1 ? '' : 's'}';
 
   @override
   Future<Saved> save(String folder, String message) async {
