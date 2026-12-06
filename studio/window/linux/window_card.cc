@@ -12,12 +12,24 @@
 // through i3's own socket when it's i3 (which deletes a workspace once it's
 // empty, so its number can mean another by then), else by number.
 //
+// If the window manager doesn't give it the keyboard, a notification with
+// a Save button follows (notify.cc).
+//
 // On Wayland no app may place itself or know where other windows are, and
-// none takes the keyboard unasked: the window only asks to be shown (the
-// desktop decides whether to point at it), and the card opens inside it,
-// wherever it is.
+// none takes the keyboard unasked. Where the desktop lets an app put a card
+// over everything (KDE, Sway, Hyprland: wlr-layer-shell), Studio shows a
+// card of its own there (overlay_card.cc); elsewhere (GNOME) a
+// notification, which, clicked, is what lets Studio come forward. Either
+// way the card also waits inside Studio.
+//
+// In Do Not Disturb no card comes forward anywhere: only the notification,
+// which the desktop keeps for later.
 
 #include "window_card.h"
+
+#include "card_text.h"
+#include "notify.h"
+#include "overlay_card.h"
 
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
@@ -46,6 +58,9 @@ struct Card {
   bool going_home = false;
   // The window that had the keyboard, to give it back.
   GdkWindow* before = nullptr;
+  // What the card says, and whether a notification is showing it.
+  CardText text;
+  bool notified = false;
 };
 
 Card card;
@@ -202,26 +217,71 @@ void back() {
 }
 #endif
 
+gint number(FlValue* args, const char* key, gint otherwise) {
+  FlValue* v = fl_value_get_type(args) == FL_VALUE_TYPE_MAP ? fl_value_lookup_string(args, key) : nullptr;
+  return v != nullptr && fl_value_get_type(v) == FL_VALUE_TYPE_FLOAT ? gint(fl_value_get_float(v)) : otherwise;
+}
+
+void notify() {
+  notify_show(card.window, &card.text);
+  card.notified = true;
+}
+
+#ifdef GDK_WINDOWING_X11
+// A moment after asking for the keyboard: if the window manager said no,
+// the card stays on top, and a notification says it's there.
+gboolean check_focus(gpointer) {
+  if (card.is_card && !card.notified && !gtk_window_is_active(card.window)) notify();
+  return G_SOURCE_REMOVE;
+}
+#endif
+
+// Show the card the best way this desktop allows. Returns where it went:
+// "window", "inside" or "elsewhere" (studio/lib/window.dart, CardPlace).
+const char* show_card(gint width, gint height) {
+  // Studio is the window in use: the card opens inside it.
+  if (gtk_window_is_active(card.window)) return "inside";
+  if (notify_do_not_disturb()) {
+    notify();
+    return "elsewhere";
+  }
+#ifdef GDK_WINDOWING_X11
+  if (on_x11()) {
+    if (!become_card(width, height)) return "inside";
+    g_timeout_add(400, check_focus, nullptr);
+    return "window";
+  }
+#endif
+  if (overlay_supported()) {
+    overlay_show(&card.text, width);
+  } else {
+    notify();
+  }
+  return "elsewhere";
+}
+
 void on_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
   const gchar* name = fl_method_call_get_name(call);
+  FlValue* args = fl_method_call_get_args(call);
   g_autoptr(FlValue) result = nullptr;
   if (g_strcmp0(name, "becomeCard") == 0) {
-    FlValue* args = fl_method_call_get_args(call);
-    FlValue* w = fl_value_get_type(args) == FL_VALUE_TYPE_MAP ? fl_value_lookup_string(args, "width") : nullptr;
-    FlValue* h = fl_value_get_type(args) == FL_VALUE_TYPE_MAP ? fl_value_lookup_string(args, "height") : nullptr;
-    gint width = w != nullptr && fl_value_get_type(w) == FL_VALUE_TYPE_FLOAT ? gint(fl_value_get_float(w)) : 460;
-    gint height = h != nullptr && fl_value_get_type(h) == FL_VALUE_TYPE_FLOAT ? gint(fl_value_get_float(h)) : 300;
-    bool moved = false;
-#ifdef GDK_WINDOWING_X11
-    if (on_x11()) moved = become_card(width, height);
-#endif
-    // Wayland: be shown, if the desktop agrees; the card opens inside.
-    if (!moved && !gtk_window_is_active(card.window)) gtk_window_present(card.window);
-    result = fl_value_new_bool(moved);
+    card_text_set(&card.text, args);
+    result = fl_value_new_string(show_card(number(args, "width", 460), number(args, "height", 250)));
+  } else if (g_strcmp0(name, "updateCard") == 0) {
+    card_text_set(&card.text, args);
+    if (card.notified) notify_show(card.window, &card.text);
+    overlay_update(&card.text);
+    result = fl_value_new_null();
   } else if (g_strcmp0(name, "back") == 0) {
 #ifdef GDK_WINDOWING_X11
     back();
 #endif
+    overlay_withdraw();
+    notify_withdraw();
+    card.notified = false;
+    result = fl_value_new_null();
+  } else if (g_strcmp0(name, "prepare") == 0) {
+    // Nothing to ask for on Linux.
     result = fl_value_new_null();
   } else {
     fl_method_call_respond_not_implemented(call, nullptr);
@@ -231,6 +291,39 @@ void on_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
 }
 
 }  // namespace
+
+void card_text_set(CardText* text, FlValue* args) {
+  auto get = [](FlValue* map, const char* key) -> gchar* {
+    FlValue* v = map != nullptr && fl_value_get_type(map) == FL_VALUE_TYPE_MAP ? fl_value_lookup_string(map, key)
+                                                                              : nullptr;
+    return g_strdup(v != nullptr && fl_value_get_type(v) == FL_VALUE_TYPE_STRING ? fl_value_get_string(v) : "");
+  };
+  FlValue* colors = fl_value_get_type(args) == FL_VALUE_TYPE_MAP ? fl_value_lookup_string(args, "colors") : nullptr;
+  struct Field {
+    gchar** field;
+    FlValue* from;
+    const char* key;
+  };
+  Field all[] = {
+      {&text->title, args, "title"},     {&text->subtitle, args, "subtitle"}, {&text->hint, args, "hint"},
+      {&text->always, args, "always"},   {&text->never, args, "never"},       {&text->panel, colors, "panel"},
+      {&text->text, colors, "text"},     {&text->muted, colors, "muted"},     {&text->faint, colors, "faint"},
+      {&text->accent, colors, "accent"}, {&text->on_accent, colors, "onAccent"},
+      {&text->line, colors, "line"},     {&text->field, colors, "field"},
+  };
+  for (Field& a : all) {
+    g_free(*a.field);
+    *a.field = get(a.from, a.key);
+  }
+}
+
+void card_send_action(const char* action, const char* message) {
+  if (card.channel == nullptr) return;
+  g_autoptr(FlValue) args = fl_value_new_map();
+  fl_value_set_string_take(args, "action", fl_value_new_string(action));
+  fl_value_set_string_take(args, "message", fl_value_new_string(message));
+  fl_method_channel_invoke_method(card.channel, "action", args, nullptr, nullptr, nullptr);
+}
 
 void window_card_register(GtkWindow* window, FlView* view) {
   card.window = window;

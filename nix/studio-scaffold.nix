@@ -34,9 +34,16 @@ pkgs.runCommand "duh-studio-scaffold-${flutter.version}" {
 
   # Quick save's window moves (studio/window/linux): the window becomes the
   # card in front of the editor, and goes back.
-  cp ${../studio/window/linux}/window_card.h ${../studio/window/linux}/window_card.cc $out/linux/runner/
+  # Its own card on Wayland desktops with overlays needs gtk-layer-shell,
+  # linked ahead of everything else: it stands in for part of
+  # libwayland-client, so it has to be found first.
+  cp ${../studio/window/linux}/*.h ${../studio/window/linux}/*.cc $out/linux/runner/
   substituteInPlace $out/linux/runner/CMakeLists.txt \
-    --replace-fail '"my_application.cc"' '"my_application.cc" "window_card.cc"'
+    --replace-fail '"my_application.cc"' '"my_application.cc" "window_card.cc" "notify.cc" "overlay_card.cc"' \
+    --replace-fail 'target_link_libraries(''${BINARY_NAME} PRIVATE flutter)' \
+      'pkg_check_modules(LAYER_SHELL REQUIRED IMPORTED_TARGET gtk-layer-shell-0)
+target_link_libraries(''${BINARY_NAME} PRIVATE PkgConfig::LAYER_SHELL)
+target_link_libraries(''${BINARY_NAME} PRIVATE flutter)'
   substituteInPlace $out/linux/runner/my_application.cc \
     --replace-fail '#include "flutter/generated_plugin_registrant.h"' \
       '#include "flutter/generated_plugin_registrant.h"

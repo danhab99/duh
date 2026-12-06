@@ -515,6 +515,8 @@
           # A launcher entry, so the app shows up in rofi, application menus
           # and anything else that reads share/applications.
           nativeBuildInputs = [ pkgs.copyDesktopItems ];
+          # Quick save's own card on Wayland desktops with overlays.
+          buildInputs = [ pkgs.gtk-layer-shell ];
           desktopItems = [
             (pkgs.makeDesktopItem {
               name = "duh-studio";
