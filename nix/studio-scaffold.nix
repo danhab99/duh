@@ -48,6 +48,18 @@ pkgs.runCommand "duh-studio-scaffold-${flutter.version}" {
   cd $out/windows/runner
   substituteInPlace main.cpp \
     --replace-fail 'window.Create(L"duh_studio",' 'window.Create(L"DUH Studio",'
+
+  # Quick save's window moves (studio/window/windows), as on Linux.
+  cp ${../studio/window/windows}/window_card.h ${../studio/window/windows}/window_card.cpp .
+  substituteInPlace CMakeLists.txt \
+    --replace-fail '"flutter_window.cpp"' '"flutter_window.cpp" "window_card.cpp"'
+  substituteInPlace flutter_window.cpp \
+    --replace-fail '#include "flutter/generated_plugin_registrant.h"' \
+      '#include "flutter/generated_plugin_registrant.h"
+#include "window_card.h"' \
+    --replace-fail '  RegisterPlugins(flutter_controller_->engine());' \
+      '  RegisterPlugins(flutter_controller_->engine());
+  WindowCardRegister(flutter_controller_->engine()->messenger(), GetHandle());'
   substituteInPlace Runner.rc \
     --replace-fail '"CompanyName", "dev.duh"' '"CompanyName", "duh"' \
     --replace-fail '"FileDescription", "duh_studio"' '"FileDescription", "DUH Studio"' \
