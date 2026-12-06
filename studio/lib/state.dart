@@ -6,6 +6,8 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/widgets.dart';
 
 import 'engine.dart';
+import 'quick_save.dart';
+import 'window.dart';
 
 /// "1 save", "3 saves": a number with its noun in the right form.
 String count(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
@@ -26,15 +28,23 @@ class SaveSelected extends Selection {
   final String version;
 }
 
+/// Files just saved in an editor, offered for a save (the quick-save card).
+class QuickSave {
+  QuickSave(this.files);
+  final List<String> files;
+}
+
 /// The app's state: the open space and everything shown about it. Every
 /// change goes through the [Engine], so the app and the CLI always agree.
 class AppState extends ChangeNotifier {
   /// `persist`: remember recent spaces on disk. `watch`: notice changes to
   /// the folder. Tests turn both off (they run without real file access).
-  AppState(this.engine, {String? configDir, this.persist = true, this.watch = true})
-      : _configDir = configDir ?? _defaultConfigDir();
+  AppState(this.engine, {String? configDir, this.persist = true, this.watch = true, StudioWindow? window})
+      : _configDir = configDir ?? _defaultConfigDir(),
+        window = window ?? StillWindow();
 
   final Engine engine;
+  final StudioWindow window;
   final String _configDir;
   final bool persist;
   final bool watch;
@@ -72,6 +82,18 @@ class AppState extends ChangeNotifier {
 
   Timer? _poll;
   String _signature = '';
+
+  // Quick save
+  QuickSaveChoices quickSaveChoices = QuickSaveChoices();
+  QuickSave? quickSave;
+
+  /// The card is the whole window (it came forward over the editor), not
+  /// a card inside Studio's usual screen.
+  bool cardIsWindow = false;
+  final _settle = SettleTracker();
+
+  /// How big the window is while it's the card.
+  static const cardSize = Size(460, 300);
 
   /// The place sync shows: origin if there is one, else the first.
   PlaceInfo? get primaryPlace {
@@ -119,6 +141,12 @@ class AppState extends ChangeNotifier {
       appearance.value = ThemeMode.values.firstWhere((m) => m.name == json['appearance'], orElse: () => ThemeMode.system);
     } catch (_) {
       // A broken settings file means defaults, not a broken app.
+    }
+    try {
+      final f = File('$_configDir/quick-save.json');
+      if (await f.exists()) quickSaveChoices = QuickSaveChoices.fromJson(jsonDecode(await f.readAsString()));
+    } catch (_) {
+      // The same: everything is asked about again.
     }
   }
 
@@ -182,6 +210,7 @@ class AppState extends ChangeNotifier {
       final s = await how();
       _close();
       space = s;
+      _settle.forget();
       selection = const WorkSelected();
       await _remember(s.root);
       await refresh();
@@ -213,6 +242,12 @@ class AppState extends ChangeNotifier {
     health = null;
     checkedAt = null;
     _signature = '';
+    _settle.forget();
+    quickSave = null;
+    if (cardIsWindow) {
+      cardIsWindow = false;
+      unawaited(window.back());
+    }
   }
 
   void closeSpace() {
@@ -249,7 +284,7 @@ class AppState extends ChangeNotifier {
       labels = results[3] as List<LabelInfo>;
       places = results[4] as List<PlaceInfo>;
       space = SpaceInfo(root: space!.root, name: space!.name, draft: look!.draft);
-      if (watch) _signature = await _stat(f);
+      if (watch) _signature = (await _scan(f)).signature;
       _pruneStrips();
       final sel = selection;
       if (sel is SaveSelected) {
@@ -291,21 +326,25 @@ class AppState extends ChangeNotifier {
 
   /// A cheap fingerprint of the folder (names, sizes, times) and of DUH's
   /// own records, to notice edits and saves made elsewhere without reading
-  /// any file's contents.
-  static Future<String> _stat(String root) async {
+  /// any file's contents. Also each of the folder's files, by its path in
+  /// the space, with its size and time, for quick save.
+  static Future<({String signature, Map<String, String> stamps})> _scan(String root) async {
     final b = StringBuffer();
+    final stamps = <String, String>{};
     try {
       await for (final e in Directory(root).list(recursive: true, followLinks: false)) {
-        final rel = e.path.substring(root.length);
+        final rel = e.path.substring(root.length).replaceAll(r'\', '/');
         final inDuh = rel.startsWith('/.duh/');
         if (inDuh && !(rel.startsWith('/.duh/refs') || rel == '/.duh/index')) continue;
         if (e is File) {
           final s = await e.stat();
-          b.write('$rel:${s.size}:${s.modified.microsecondsSinceEpoch};');
+          final stamp = '${s.size}:${s.modified.microsecondsSinceEpoch}';
+          b.write('$rel:$stamp;');
+          if (!inDuh) stamps[rel.substring(1)] = stamp;
         }
       }
     } catch (_) {}
-    return b.toString();
+    return (signature: b.toString(), stamps: stamps);
   }
 
   bool _checking = false;
@@ -314,11 +353,13 @@ class AppState extends ChangeNotifier {
     if (f == null || _checking || busy != null || picking.isNotEmpty) return;
     _checking = true;
     try {
-      final sig = await _stat(f);
-      if (sig != _signature) {
-        _signature = sig;
+      final scan = await _scan(f);
+      final settled = _settle.feed(scan.stamps);
+      if (scan.signature != _signature) {
+        _signature = scan.signature;
         await refresh();
       }
+      if (settled.isNotEmpty && folder == f) await noticeSaved(settled);
     } finally {
       _checking = false;
     }
@@ -356,7 +397,7 @@ class AppState extends ChangeNotifier {
   // --------------------------------------------------------------- actions
 
   /// Run a change, then refresh. Errors become messages; returns success.
-  Future<bool> _do(String what, Future<void> Function(String folder) action, {String? done}) async {
+  Future<bool> _do(String what, Future<void> Function(String folder) action, {String? done, bool touchesFiles = true}) async {
     final f = folder;
     if (f == null) return false;
     busy = what;
@@ -370,6 +411,8 @@ class AppState extends ChangeNotifier {
       return false;
     } finally {
       busy = null;
+      // What Studio itself just wrote isn't someone saving in an editor.
+      if (touchesFiles) _settle.forget();
       await refresh();
     }
   }
@@ -447,7 +490,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> save(String message) async {
-    final ok = await _do('Saving', (f) => engine.save(f, message));
+    final ok = await _do('Saving', (f) => engine.save(f, message), touchesFiles: false);
     if (ok) {
       final s = history.isNotEmpty ? history.first : null;
       say(s == null ? 'Saved' : 'Saved “${s.message.split('\n').first}”');
@@ -570,6 +613,111 @@ class AppState extends ChangeNotifier {
       say(explain(e));
       return [];
     }
+  }
+
+  // ------------------------------------------------------------ quick save
+
+  /// Files that were just saved in an editor (changed, then held still).
+  /// Those turned off are dropped, those set to always are saved straight
+  /// away, and the rest are offered on the card: one card, which files
+  /// saved later join.
+  Future<void> noticeSaved(Iterable<String> paths) async {
+    final root = folder;
+    if (root == null) return;
+    final shown = {for (final w in workFiles) w.path: w};
+    final fresh = [
+      for (final p in paths)
+        if (shown[p] case final w? when w.state != WorkState.missing && !leftBehind(p)) p,
+    ]..sort();
+    final always = [for (final p in fresh) if (quickSaveChoices.choiceFor(root, p) == QuickSaveChoice.always) p];
+    final ask = [for (final p in fresh) if (quickSaveChoices.choiceFor(root, p) == null) p];
+    if (always.isNotEmpty && busy == null) {
+      await _quickSave(always, '', done: (name) => 'Saved $name without asking, as you chose');
+    }
+    if (ask.isEmpty) return;
+    final open = quickSave;
+    if (open != null) {
+      quickSave = QuickSave([...open.files, ...ask.where((p) => !open.files.contains(p))]);
+      notifyListeners();
+      return;
+    }
+    quickSave = QuickSave(ask);
+    notifyListeners();
+    final asCard = await window.becomeCard(cardSize);
+    if (quickSave == null) {
+      // Closed while the window was still moving.
+      if (asCard) await window.back();
+      return;
+    }
+    cardIsWindow = asCard;
+    notifyListeners();
+  }
+
+  /// Save the card's files, with [message] or the suggested one, and close it.
+  Future<bool> saveQuickSave(String message) async {
+    final q = quickSave;
+    if (q == null) return false;
+    final ok = await _quickSave(q.files, message);
+    if (ok) await closeQuickSave();
+    return ok;
+  }
+
+  /// Close the card; the files stay changed, for the usual Save.
+  Future<void> closeQuickSave() async {
+    quickSave = null;
+    final wasCard = cardIsWindow;
+    cardIsWindow = false;
+    notifyListeners();
+    if (wasCard) await window.back();
+  }
+
+  /// Remember [choice] for the card's files, and act on it: always also
+  /// saves them now, never closes the card.
+  Future<void> chooseQuickSave(QuickSaveChoice choice) async {
+    final q = quickSave;
+    final root = folder;
+    if (q == null || root == null) return;
+    for (final p in q.files) {
+      quickSaveChoices.set(root, p, choice);
+    }
+    await _rememberQuickSaveChoices();
+    if (choice == QuickSaveChoice.always) {
+      await saveQuickSave('');
+    } else {
+      await closeQuickSave();
+    }
+  }
+
+  /// Ask about [path] again when it's saved in an editor.
+  Future<void> forgetQuickSaveChoice(String path) async {
+    final root = folder;
+    if (root == null) return;
+    quickSaveChoices.set(root, path, null);
+    await _rememberQuickSaveChoices();
+    notifyListeners();
+  }
+
+  Future<bool> _quickSave(List<String> files, String message, {String Function(String name)? done}) async {
+    var text = message.trim();
+    final ok = await _do('Saving', (f) async {
+      await engine.pick(f, files);
+      if (text.isEmpty) text = await engine.suggestMessage(f);
+      await engine.save(f, text);
+    }, touchesFiles: false);
+    if (ok) {
+      final name = files.length == 1 ? files.single.split('/').last : count(files.length, 'file');
+      say(done?.call(name) ?? 'Saved “${text.split('\n').first}”');
+      unawaited(refreshSync());
+    }
+    return ok;
+  }
+
+  Future<void> _rememberQuickSaveChoices() async {
+    if (!persist) return;
+    try {
+      await Directory(_configDir).create(recursive: true);
+      await File('$_configDir/quick-save.json').writeAsString(jsonEncode(quickSaveChoices.toJson()));
+    } catch (_) {}
   }
 
   static String _bytes(int n) {

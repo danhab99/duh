@@ -1,0 +1,276 @@
+import 'package:duh_studio/engine.dart';
+import 'package:duh_studio/main.dart';
+import 'package:duh_studio/quick_save.dart';
+import 'package:duh_studio/state.dart';
+import 'package:duh_studio/ui/quick_save.dart';
+import 'package:duh_studio/window.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fake_engine.dart';
+
+/// A window that records what quick save asked of it.
+class FakeWindow implements StudioWindow {
+  FakeWindow({this.moves = true});
+  final bool moves;
+  final List<String> calls = [];
+
+  @override
+  Future<bool> becomeCard(Size size) async {
+    calls.add('card ${size.width.round()}x${size.height.round()}');
+    return moves;
+  }
+
+  @override
+  Future<void> back() async => calls.add('back');
+}
+
+Future<AppState> openApp(WidgetTester tester, FakeEngine engine, {StudioWindow? window}) async {
+  tester.view.physicalSize = const Size(1440, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final app = AppState(engine, persist: false, watch: false, window: window);
+  await tester.pumpWidget(StudioApp(app: app));
+  await app.openSpace('/tmp/fake-space');
+  await tester.pumpAndSettle();
+  return app;
+}
+
+Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+  await tester.sendKeyEvent(key);
+  await tester.pumpAndSettle();
+}
+
+/// Past the card's first moments, when keys other than Escape do nothing.
+Future<void> afterGrace(WidgetTester tester) async {
+  await tester.pump(QuickSaveCard.grace + const Duration(milliseconds: 50));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('the rules', () {
+    test('what editors leave behind is never offered', () {
+      for (final p in [
+        'scene.blend1',
+        'scene.blend12',
+        'body.FCBak',
+        'body.FCStd1',
+        'poster.psd~',
+        '~\$report.docx',
+        '.~lock.notes.odt#',
+        'art/.DS_Store',
+        'Thumbs.db',
+        'render.tmp',
+        'notes.txt.swp',
+        'autosave/scene.blend',
+        'Backup/poster.psd',
+      ]) {
+        expect(leftBehind(p), isTrue, reason: p);
+      }
+      for (final p in ['scene.blend', 'body.FCStd', 'poster.psd', 'art/backup-plan.txt', 'template.kra']) {
+        expect(leftBehind(p), isFalse, reason: p);
+      }
+    });
+
+    test('the editor is guessed from the extension', () {
+      expect(editorFor('scene.blend'), 'Blender');
+      expect(editorFor('art/Poster.PSD'), 'Photoshop');
+      expect(editorFor('body.FCStd'), 'FreeCAD');
+      expect(editorFor('notes.txt'), isNull);
+      expect(editorFor('Makefile'), isNull);
+    });
+
+    test('a file counts once it changed and then held still', () {
+      final t = SettleTracker();
+      expect(t.feed({'a': '1:1', 'b': '1:1'}), isEmpty, reason: 'the first look is what is there');
+      expect(t.feed({'a': '2:2', 'b': '1:1'}), isEmpty, reason: 'a is still being written');
+      expect(t.feed({'a': '3:3', 'b': '1:1'}), isEmpty, reason: 'a grew again');
+      expect(t.feed({'a': '3:3', 'b': '1:1'}), {'a'});
+      expect(t.feed({'a': '3:3', 'b': '1:1'}), isEmpty, reason: 'once only');
+    });
+
+    test('a new file counts too, and one deleted mid-write does not', () {
+      final t = SettleTracker()..feed({'a': '1:1'});
+      t.feed({'a': '1:1', 'new': '5:5', 'gone': '1:2'});
+      expect(t.feed({'a': '1:1', 'new': '5:5'}), {'new'});
+    });
+
+    test('forgetting starts over, so what Studio wrote is not offered', () {
+      final t = SettleTracker()..feed({'a': '1:1'});
+      t.feed({'a': '2:2'});
+      t.forget();
+      expect(t.feed({'a': '2:2'}), isEmpty);
+      expect(t.feed({'a': '2:2'}), isEmpty);
+    });
+
+    test('choices are kept per space and survive a round trip', () {
+      final c = QuickSaveChoices()
+        ..set('/one', 'a.blend', QuickSaveChoice.always)
+        ..set('/one', 'b.psd', QuickSaveChoice.never)
+        ..set('/two', 'a.blend', QuickSaveChoice.never);
+      final back = QuickSaveChoices.fromJson(c.toJson());
+      expect(back.choiceFor('/one', 'a.blend'), QuickSaveChoice.always);
+      expect(back.choiceFor('/one', 'b.psd'), QuickSaveChoice.never);
+      expect(back.choiceFor('/two', 'a.blend'), QuickSaveChoice.never);
+      expect(back.choiceFor('/two', 'b.psd'), isNull);
+      back.set('/one', 'a.blend', null);
+      expect(back.choiceFor('/one', 'a.blend'), isNull);
+    });
+
+    test('broken choices mean asking again', () {
+      expect(QuickSaveChoices.fromJson('nonsense').inSpace('/one'), isEmpty);
+      final c = QuickSaveChoices.fromJson({
+        '/one': {'a.blend': 'sometimes', 'b.psd': 'never'},
+        '/two': 3,
+      });
+      expect(c.inSpace('/one'), {'b.psd': QuickSaveChoice.never});
+    });
+  });
+
+  group('the card', () {
+    testWidgets('saving in an editor offers a save, and Enter makes it', (tester) async {
+      final engine = FakeEngine(files: {'scene.blend': WorkState.changed, 'notes.txt': WorkState.changed});
+      final app = await openApp(tester, engine);
+      await app.noticeSaved(['scene.blend']);
+      await tester.pumpAndSettle();
+      expect(find.text('Save scene.blend in DUH?'), findsOneWidget);
+      expect(find.text('You just saved it in Blender.'), findsOneWidget);
+      await afterGrace(tester);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(engine.calls, ['pick scene.blend', 'save Update 1 file']);
+      expect(app.quickSave, isNull);
+      expect(find.byType(QuickSaveCard), findsNothing);
+      expect(engine.files['notes.txt'], WorkState.changed, reason: 'only the file saved in the editor');
+    });
+
+    testWidgets('a message typed on the card names the save', (tester) async {
+      final engine = FakeEngine(files: {'body.FCStd': WorkState.changed});
+      final app = await openApp(tester, engine);
+      await app.noticeSaved(['body.FCStd']);
+      await tester.pumpAndSettle();
+      await afterGrace(tester);
+      await tester.enterText(find.byType(TextField).last, 'Thicker walls');
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(engine.calls.last, 'save Thicker walls');
+    });
+
+    testWidgets('keys pressed just after it opens do nothing, except Escape', (tester) async {
+      final engine = FakeEngine(files: {'scene.blend': WorkState.changed});
+      final app = await openApp(tester, engine);
+      await app.noticeSaved(['scene.blend']);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+      await tester.pump();
+      expect(engine.calls, isEmpty);
+      expect(app.quickSave, isNotNull);
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(app.quickSave, isNull);
+      expect(engine.calls, isEmpty);
+      expect(engine.files['scene.blend'], WorkState.changed, reason: 'still there for the usual Save');
+    });
+
+    testWidgets('saving again while it is open adds to the same card', (tester) async {
+      final engine = FakeEngine(files: {'scene.blend': WorkState.changed, 'poster.psd': WorkState.new_});
+      final app = await openApp(tester, engine);
+      await app.noticeSaved(['scene.blend']);
+      await app.noticeSaved(['poster.psd', 'scene.blend']);
+      await tester.pumpAndSettle();
+      expect(find.byType(QuickSaveCard), findsOneWidget);
+      expect(find.text('Save these 2 files in DUH?'), findsOneWidget);
+      await afterGrace(tester);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(engine.calls.first, 'pick scene.blend,poster.psd');
+    });
+
+    testWidgets('left-behind, unchanged and unknown files are not offered', (tester) async {
+      final engine = FakeEngine(files: {
+        'scene.blend': WorkState.unchanged,
+        'scene.blend1': WorkState.new_,
+      });
+      final app = await openApp(tester, engine);
+      await app.noticeSaved(['scene.blend', 'scene.blend1', 'ignored.log']);
+      await tester.pumpAndSettle();
+      expect(app.quickSave, isNull);
+    });
+
+    testWidgets('"always" saves now and from then on without a card', (tester) async {
+      final engine = FakeEngine(files: {'scene.blend': WorkState.changed});
+      final app = await openApp(tester, engine);
+      await app.noticeSaved(['scene.blend']);
+      await tester.pumpAndSettle();
+      await afterGrace(tester);
+      await tester.tap(find.text('Always save this file without asking'));
+      await tester.pumpAndSettle();
+      expect(engine.calls, ['pick scene.blend', 'save Update 1 file']);
+      expect(app.quickSave, isNull);
+
+      engine.files['scene.blend'] = WorkState.changed;
+      await app.refresh();
+      await app.noticeSaved(['scene.blend']);
+      await tester.pumpAndSettle();
+      expect(app.quickSave, isNull);
+      expect(engine.calls.length, 4);
+      expect(find.text('Saved scene.blend without asking, as you chose'), findsOneWidget);
+    });
+
+    testWidgets('"don\'t ask" closes it and stays quiet, until the palette undoes it', (tester) async {
+      final engine = FakeEngine(files: {'poster.psd': WorkState.changed});
+      final app = await openApp(tester, engine);
+      await app.noticeSaved(['poster.psd']);
+      await tester.pumpAndSettle();
+      await afterGrace(tester);
+      await tester.tap(find.text('Don\'t ask about this file'));
+      await tester.pumpAndSettle();
+      expect(app.quickSave, isNull);
+      expect(engine.calls, isEmpty);
+      await app.noticeSaved(['poster.psd']);
+      await tester.pumpAndSettle();
+      expect(app.quickSave, isNull);
+
+      final undo = commandsFor(app).firstWhere((c) => c.title.contains('poster.psd'));
+      expect(undo.title, 'Offer to save poster.psd when it\'s saved in its editor');
+      await undo.run(tester.element(find.byType(StudioApp)));
+      await app.noticeSaved(['poster.psd']);
+      await tester.pumpAndSettle();
+      expect(app.quickSave, isNotNull);
+    });
+
+    testWidgets('it mentions files picked earlier, which go in the same save', (tester) async {
+      final engine = FakeEngine(files: {'scene.blend': WorkState.changed, 'notes.txt': WorkState.changed});
+      final app = await openApp(tester, engine);
+      await engine.pick('/tmp/fake-space', ['notes.txt']);
+      await app.refresh();
+      await app.noticeSaved(['scene.blend']);
+      await tester.pumpAndSettle();
+      expect(find.text('You just saved it in Blender. Also saves 1 file you picked earlier.'), findsOneWidget);
+    });
+
+    testWidgets('when the window can come forward, it becomes the card and goes back', (tester) async {
+      final engine = FakeEngine(files: {'scene.blend': WorkState.changed});
+      final window = FakeWindow();
+      final app = await openApp(tester, engine, window: window);
+      await app.noticeSaved(['scene.blend']);
+      await tester.pumpAndSettle();
+      expect(window.calls, ['card 460x300']);
+      expect(app.cardIsWindow, isTrue);
+      expect(find.byKey(const ValueKey('quick save window')), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(window.calls, ['card 460x300', 'back']);
+      expect(app.cardIsWindow, isFalse);
+    });
+
+    testWidgets('when it can\'t, the card opens inside Studio', (tester) async {
+      final engine = FakeEngine(files: {'scene.blend': WorkState.changed});
+      final window = FakeWindow(moves: false);
+      final app = await openApp(tester, engine, window: window);
+      await app.noticeSaved(['scene.blend']);
+      await tester.pumpAndSettle();
+      expect(app.cardIsWindow, isFalse);
+      expect(find.byKey(const ValueKey('quick save')), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(window.calls, ['card 460x300'], reason: 'nothing to move back');
+    });
+  });
+}

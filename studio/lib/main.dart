@@ -7,12 +7,15 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'engine.dart';
 import 'src/rust/frb_generated.dart';
+import 'quick_save.dart';
 import 'state.dart';
 import 'ui/dialogs.dart';
+import 'ui/quick_save.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 import 'ui/welcome.dart';
 import 'ui/widgets.dart';
+import 'window.dart';
 
 Future<void> main(List<String> args) async {
   await RustLib.init(externalLibrary: _engineLibrary());
@@ -24,7 +27,7 @@ Future<void> main(List<String> args) async {
     exit(0);
   }
 
-  final app = AppState(engine);
+  final app = AppState(engine, window: ChannelWindow());
   await app.loadSettings();
   await app.loadRecent();
   // A folder given on the command line opens straight away.
@@ -62,16 +65,35 @@ class StudioApp extends StatefulWidget {
   State<StudioApp> createState() => _StudioAppState();
 }
 
-class _StudioAppState extends State<StudioApp> {
+class _StudioAppState extends State<StudioApp> with WidgetsBindingObserver {
   final messenger = GlobalKey<ScaffoldMessengerState>();
   final navigator = GlobalKey<NavigatorState>();
   late final StreamSubscription<String> _sub;
 
   AppState get app => widget.app;
 
+  /// The card (as the whole window) has had the keyboard since it opened.
+  bool _cardHadFocus = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The card had the keyboard and the person went elsewhere, back to
+    // their editor most likely: that's "not now". A card that never got the
+    // keyboard (the system said no) waits on top instead.
+    if (!app.cardIsWindow) {
+      _cardHadFocus = false;
+    } else if (state == AppLifecycleState.resumed) {
+      _cardHadFocus = true;
+    } else if (state == AppLifecycleState.inactive && _cardHadFocus) {
+      _cardHadFocus = false;
+      app.closeQuickSave();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _sub = app.messages.listen((m) {
       messenger.currentState
         ?..hideCurrentSnackBar()
@@ -81,6 +103,7 @@ class _StudioAppState extends State<StudioApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sub.cancel();
     super.dispose();
   }
@@ -121,12 +144,19 @@ class _StudioAppState extends State<StudioApp> {
           },
           child: Focus(
             autofocus: true,
-            child: AnimatedSwitcher(
-              duration: motion(context, 220),
-              child: app.space == null
-                  ? Welcome(key: const ValueKey('welcome'), app: app)
-                  : SpaceScreen(key: ValueKey(app.folder), app: app, onPalette: _palette),
-            ),
+            child: app.quickSave != null && app.cardIsWindow
+                ? QuickSaveCard(key: const ValueKey('quick save window'), app: app, fillsWindow: true)
+                : Stack(children: [
+                    Positioned.fill(
+                      child: AnimatedSwitcher(
+                        duration: motion(context, 220),
+                        child: app.space == null
+                            ? Welcome(key: const ValueKey('welcome'), app: app)
+                            : SpaceScreen(key: ValueKey(app.folder), app: app, onPalette: _palette),
+                      ),
+                    ),
+                    if (app.quickSave != null) Positioned.fill(child: QuickSaveCard(key: const ValueKey('quick save'), app: app)),
+                  ]),
           ),
         ),
       ),
@@ -170,6 +200,14 @@ List<Command> commandsFor(AppState app) {
       (ThemeMode.system, 'the system\'s', Icons.brightness_auto_outlined),
     ])
       if (app.appearance.value != mode) Command('Use $name appearance', (_) => app.setAppearance(mode), icon: icon),
+    for (final MapEntry(key: path, value: choice) in app.quickSaveChoices.inSpace(app.folder!).entries)
+      Command(
+        choice == QuickSaveChoice.always
+            ? 'Ask before saving $path from its editor'
+            : 'Offer to save $path when it\'s saved in its editor',
+        (_) => app.forgetQuickSaveChoice(path),
+        icon: Icons.bookmark_add_outlined,
+      ),
     Command('Look again', (_) => app.refresh(), hint: 'Ctrl R', icon: Icons.refresh_rounded),
     Command('All spaces', (_) async => app.closeSpace(), icon: Icons.grid_view_rounded),
   ];
