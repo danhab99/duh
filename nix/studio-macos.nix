@@ -118,7 +118,8 @@ let
     inherit version;
     src = ../studio/macos-runner;
     buildPhase = ''
-      $CC -fobjc-arc -O2 -Wall main.m -o duh-studio \
+      $CC -fobjc-arc -O2 -Wall -I${../studio/window/macos} \
+        main.m ${../studio/window/macos}/window_card.m -o duh-studio \
         -F${framework} -framework FlutterMacOS -framework Cocoa \
         -Wl,-rpath,@executable_path/../Frameworks
     '';

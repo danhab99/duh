@@ -9,6 +9,8 @@
 #import <Cocoa/Cocoa.h>
 #import <FlutterMacOS/FlutterMacOS.h>
 
+#import "window_card.h"
+
 @interface AppDelegate : FlutterAppDelegate
 @end
 
@@ -73,6 +75,8 @@ int main(int argc, const char* argv[]) {
     [window setContentSize:size];
     [window center];
     delegate.mainFlutterWindow = window;
+    // Quick save turns this window into its card and back (window_card.m).
+    WindowCardRegister(window, (FlutterViewController*)window.contentViewController);
 
     [window makeKeyAndOrderFront:nil];
     [app activateIgnoringOtherApps:YES];
