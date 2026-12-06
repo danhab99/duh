@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../engine.dart';
 import '../quick_save.dart';
 import '../state.dart';
 import 'theme.dart';
@@ -81,11 +80,8 @@ class _QuickSaveCardState extends State<QuickSaveCard> {
     final p = Palette.of(context);
     final files = app.quickSave?.files ?? const <String>[];
     if (files.isEmpty) return const SizedBox.shrink();
-    final names = files.map((f) => f.split('/').last).toList();
-    final editors = files.map(editorFor).toSet();
-    final editor = editors.length == 1 ? editors.single : null;
+    final words = CardWords(files, app.alsoPickedForCard);
     final one = files.length == 1;
-    final alsoPicked = app.workFiles.where((w) => w.picked != PickedKind.none && !files.contains(w.path)).length;
     final busy = app.busy != null;
 
     final card = Focus(
@@ -100,26 +96,20 @@ class _QuickSaveCardState extends State<QuickSaveCard> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                one ? 'Save ${names.single} in DUH?' : 'Save these ${files.length} files in DUH?',
+                words.title,
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
           ]),
           const SizedBox(height: 4),
-          Text(
-            [
-              editor == null ? 'You just saved ${one ? 'it' : 'them'}.' : 'You just saved ${one ? 'it' : 'them'} in $editor.',
-              if (alsoPicked > 0) 'Also saves ${count(alsoPicked, 'file')} you picked earlier.',
-            ].join(' '),
-            style: TextStyle(color: p.muted, fontSize: 13),
-          ),
+          Text(words.subtitle, style: TextStyle(color: p.muted, fontSize: 13)),
           if (!one) ...[
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 64),
               child: SingleChildScrollView(
-                child: Text(names.join(', '), style: TextStyle(color: p.text, fontSize: 13)),
+                child: Text(words.names.join(', '), style: TextStyle(color: p.text, fontSize: 13)),
               ),
             ),
           ],
@@ -130,9 +120,7 @@ class _QuickSaveCardState extends State<QuickSaveCard> {
             enabled: !busy,
             onSubmitted: (_) => _save(),
             decoration: InputDecoration(
-              // The suggested message's first line, as it will be once the
-              // files are picked (asking before picking says "Nothing changed").
-              hintText: 'What changed? Empty: “Update ${count(files.length + alsoPicked, 'file')}”',
+              hintText: words.hint,
               isDense: true,
             ),
           ),
@@ -160,11 +148,11 @@ class _QuickSaveCardState extends State<QuickSaveCard> {
           Wrap(spacing: 4, children: [
             _Choice(
               busy ? null : () => app.chooseQuickSave(QuickSaveChoice.always),
-              one ? 'Always save this file without asking' : 'Always save these without asking',
+              words.always,
             ),
             _Choice(
               busy ? null : () => app.chooseQuickSave(QuickSaveChoice.never),
-              one ? 'Don\'t ask about this file' : 'Don\'t ask about these',
+              words.never,
             ),
           ]),
         ]),

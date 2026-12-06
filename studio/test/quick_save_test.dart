@@ -12,20 +12,39 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_engine.dart';
 
-/// A window that records what quick save asked of it.
+/// A window that records what quick save asked of it, and can act as the
+/// person would on a card the runner showed.
 class FakeWindow implements StudioWindow {
-  FakeWindow({this.moves = true});
-  final bool moves;
+  FakeWindow({this.place = CardPlace.window});
+  final CardPlace place;
   final List<String> calls = [];
+  void Function(CardAction, String)? _handler;
+  CardText? text;
 
   @override
-  Future<bool> becomeCard(Size size) async {
+  Future<CardPlace> becomeCard(Size size, CardText text) async {
+    this.text = text;
     calls.add('card ${size.width.round()}x${size.height.round()}');
-    return moves;
+    return place;
+  }
+
+  @override
+  Future<void> updateCard(CardText text) async {
+    this.text = text;
+    calls.add('update ${text.title}');
   }
 
   @override
   Future<void> back() async => calls.add('back');
+
+  @override
+  Future<void> prepare() async => calls.add('prepare');
+
+  @override
+  set onAction(void Function(CardAction action, String message)? handler) => _handler = handler;
+
+  /// The person did [action] on the runner's card or notification.
+  void act(CardAction action, [String message = '']) => _handler?.call(action, message);
 }
 
 Future<AppState> openApp(WidgetTester tester, FakeEngine engine, {StudioWindow? window}) async {
@@ -131,6 +150,15 @@ void main() {
   });
 
   group('the switch', () {
+    testWidgets('turning it on lets the runner ask for what it needs', (tester) async {
+      final window = FakeWindow();
+      final app = AppState(FakeEngine(), persist: false, watch: false, window: window);
+      await app.setQuickSaveOn(true);
+      expect(window.calls, ['prepare']);
+      await app.setQuickSaveOn(false);
+      expect(window.calls, ['prepare']);
+    });
+
     test('it is off until turned on', () {
       expect(AppState(FakeEngine(), persist: false, watch: false).quickSaveOn, isFalse);
     });
@@ -163,6 +191,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(QuickSaveCard), findsNothing);
       final on = commandsFor(app).firstWhere((c) => c.title.startsWith('Turn on quick save'));
+      expect(on.title, isNotEmpty);
       await on.run(tester.element(find.byType(StudioApp)));
       expect(app.quickSaveOn, isTrue);
     });
@@ -320,14 +349,80 @@ void main() {
 
     testWidgets('when it can\'t, the card opens inside Studio', (tester) async {
       final engine = FakeEngine(files: {'scene.blend': WorkState.changed});
-      final window = FakeWindow(moves: false);
+      final window = FakeWindow(place: CardPlace.inside);
       final app = await openApp(tester, engine, window: window);
       await app.noticeSaved(['scene.blend']);
       await tester.pumpAndSettle();
       expect(app.cardIsWindow, isFalse);
       expect(find.byKey(const ValueKey('quick save')), findsOneWidget);
       await press(tester, LogicalKeyboardKey.escape);
-      expect(window.calls, ['card 460x250'], reason: 'nothing to move back');
+      expect(window.calls, ['card 460x250', 'back'], reason: 'told it\'s gone, though nothing moved');
+    });
+
+    testWidgets('a card shown elsewhere also waits inside Studio, and is withdrawn when it closes', (tester) async {
+      final engine = FakeEngine(files: {'scene.blend': WorkState.changed});
+      final window = FakeWindow(place: CardPlace.elsewhere);
+      final app = await openApp(tester, engine, window: window);
+      await app.noticeSaved(['scene.blend']);
+      await tester.pumpAndSettle();
+      expect(app.cardIsWindow, isFalse);
+      expect(find.byKey(const ValueKey('quick save')), findsOneWidget);
+      expect(window.text?.title, 'Save scene.blend in DUH?');
+      expect(window.text?.subtitle, 'You just saved it in Blender.');
+      expect(window.text?.hint, 'What changed? Empty: “Update 1 file”');
+      expect(window.text?.colors['accent'], '#7c3aed');
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(window.calls.last, 'back');
+    });
+
+    testWidgets('Save on the runner\'s card saves, with what was typed there', (tester) async {
+      final engine = FakeEngine(files: {'scene.blend': WorkState.changed});
+      final window = FakeWindow(place: CardPlace.elsewhere);
+      final app = await openApp(tester, engine, window: window);
+      await app.noticeSaved(['scene.blend']);
+      await tester.pumpAndSettle();
+      window.act(CardAction.save, 'Wider rim');
+      await tester.pumpAndSettle();
+      expect(engine.calls, ['pick scene.blend', 'save Wider rim']);
+      expect(app.quickSave, isNull);
+      expect(window.calls.last, 'back');
+    });
+
+    testWidgets('the runner\'s other buttons do what the card\'s do', (tester) async {
+      final engine = FakeEngine(files: {'a.blend': WorkState.changed, 'b.psd': WorkState.changed, 'c.kra': WorkState.changed});
+      final window = FakeWindow(place: CardPlace.elsewhere);
+      final app = await openApp(tester, engine, window: window);
+
+      await app.noticeSaved(['a.blend']);
+      window.act(CardAction.close);
+      await tester.pumpAndSettle();
+      expect(app.quickSave, isNull);
+      expect(engine.calls, isEmpty);
+
+      await app.noticeSaved(['b.psd']);
+      window.act(CardAction.never);
+      await tester.pumpAndSettle();
+      expect(app.quickSaveChoices.choiceFor('/tmp/fake-space', 'b.psd'), QuickSaveChoice.never);
+      expect(engine.calls, isEmpty);
+
+      await app.noticeSaved(['c.kra']);
+      window.act(CardAction.open);
+      await tester.pumpAndSettle();
+      expect(app.quickSave, isNotNull, reason: 'Open only brings Studio forward');
+      window.act(CardAction.always);
+      await tester.pumpAndSettle();
+      expect(app.quickSaveChoices.choiceFor('/tmp/fake-space', 'c.kra'), QuickSaveChoice.always);
+      expect(engine.calls, ['pick c.kra', 'save Update 1 file']);
+    });
+
+    testWidgets('files joining an open card update the runner\'s', (tester) async {
+      final engine = FakeEngine(files: {'a.blend': WorkState.changed, 'b.psd': WorkState.changed});
+      final window = FakeWindow(place: CardPlace.elsewhere);
+      final app = await openApp(tester, engine, window: window);
+      await app.noticeSaved(['a.blend']);
+      await app.noticeSaved(['b.psd']);
+      expect(window.calls.last, 'update Save these 2 files in DUH?');
+      expect(window.text?.subtitle, 'You just saved them.');
     });
   });
 }

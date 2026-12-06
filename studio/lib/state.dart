@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import 'engine.dart';
 import 'quick_save.dart';
+import 'ui/theme.dart' show Palette;
 import 'window.dart';
 
 /// "1 save", "3 saves": a number with its noun in the right form.
@@ -41,7 +42,9 @@ class AppState extends ChangeNotifier {
   /// the folder. Tests turn both off (they run without real file access).
   AppState(this.engine, {String? configDir, this.persist = true, this.watch = true, StudioWindow? window})
       : _configDir = configDir ?? _defaultConfigDir(),
-        window = window ?? StillWindow();
+        window = window ?? StillWindow() {
+    this.window.onAction = _onCardAction;
+  }
 
   final Engine engine;
   final StudioWindow window;
@@ -92,6 +95,9 @@ class AppState extends ChangeNotifier {
   /// The card is the whole window (it came forward over the editor), not
   /// a card inside Studio's usual screen.
   bool cardIsWindow = false;
+
+  /// The runner was asked to show the card, so it's asked to take it back.
+  bool _cardShown = false;
   final _settle = SettleTracker();
 
   /// How big the window is while it's the card.
@@ -164,6 +170,7 @@ class AppState extends ChangeNotifier {
     quickSaveOn = on;
     notifyListeners();
     if (!on && quickSave != null) await closeQuickSave();
+    if (on) await window.prepare();
     await _saveSettings();
   }
 
@@ -263,8 +270,9 @@ class AppState extends ChangeNotifier {
     _signature = '';
     _settle.forget();
     quickSave = null;
-    if (cardIsWindow) {
-      cardIsWindow = false;
+    cardIsWindow = false;
+    if (_cardShown) {
+      _cardShown = false;
       unawaited(window.back());
     }
   }
@@ -658,18 +666,77 @@ class AppState extends ChangeNotifier {
     if (open != null) {
       quickSave = QuickSave([...open.files, ...ask.where((p) => !open.files.contains(p))]);
       notifyListeners();
+      if (_cardShown) await window.updateCard(cardText());
       return;
     }
     quickSave = QuickSave(ask);
     notifyListeners();
-    final asCard = await window.becomeCard(cardSize);
+    _cardShown = true;
+    final place = await window.becomeCard(cardSize, cardText());
     if (quickSave == null) {
-      // Closed while the window was still moving.
-      if (asCard) await window.back();
+      // Closed while the window was still moving; closing already asked
+      // for it back, but the runner may have been mid-way.
+      await window.back();
       return;
     }
-    cardIsWindow = asCard;
+    cardIsWindow = place == CardPlace.window;
     notifyListeners();
+  }
+
+  /// The words on the card, and the colors Studio is showing, for a runner
+  /// that draws the card itself.
+  CardText cardText() {
+    final files = quickSave?.files ?? const <String>[];
+    final words = CardWords(files, alsoPickedForCard);
+    final dark = switch (appearance.value) {
+      ThemeMode.dark => true,
+      ThemeMode.light => false,
+      ThemeMode.system => WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark,
+    };
+    final p = dark ? Palette.dark : Palette.light;
+    String hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+    return CardText(
+      title: words.title,
+      subtitle: words.subtitle,
+      hint: words.hint,
+      always: words.always,
+      never: words.never,
+      colors: {
+        'panel': hex(p.panel),
+        'text': hex(p.text),
+        'muted': hex(p.muted),
+        'faint': hex(p.faint),
+        'accent': hex(p.accent),
+        'onAccent': hex(p.onAccent),
+        'line': hex(p.line),
+        'field': hex(p.raised),
+      },
+    );
+  }
+
+  /// Files picked earlier that the card's save would take along.
+  int get alsoPickedForCard {
+    final files = quickSave?.files ?? const <String>[];
+    return workFiles.where((w) => w.picked != PickedKind.none && !files.contains(w.path)).length;
+  }
+
+  /// What the person did on a card the runner showed (its own card over
+  /// the editor, or a notification).
+  void _onCardAction(CardAction action, String message) {
+    if (quickSave == null) return;
+    switch (action) {
+      case CardAction.save:
+        if (busy == null) saveQuickSave(message);
+      case CardAction.close:
+        closeQuickSave();
+      case CardAction.always:
+        chooseQuickSave(QuickSaveChoice.always);
+      case CardAction.never:
+        chooseQuickSave(QuickSaveChoice.never);
+      case CardAction.open:
+        // The runner brought Studio forward; the card is inside it.
+        break;
+    }
   }
 
   /// Save the card's files, with [message] or the suggested one, and close it.
@@ -684,10 +751,12 @@ class AppState extends ChangeNotifier {
   /// Close the card; the files stay changed, for the usual Save.
   Future<void> closeQuickSave() async {
     quickSave = null;
-    final wasCard = cardIsWindow;
     cardIsWindow = false;
     notifyListeners();
-    if (wasCard) await window.back();
+    if (_cardShown) {
+      _cardShown = false;
+      await window.back();
+    }
   }
 
   /// Remember [choice] for the card's files, and act on it: always also

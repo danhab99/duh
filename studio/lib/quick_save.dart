@@ -98,6 +98,38 @@ class SettleTracker {
   }
 }
 
+/// What the card says, for [files] just saved, with [alsoPicked] other
+/// files picked earlier (they go in the same save). The same words wherever
+/// the card is drawn: in Studio, or by a runner over the editor.
+class CardWords {
+  CardWords(List<String> files, int alsoPicked)
+      : title = files.length == 1
+            ? 'Save ${_name(files.single)} in DUH?'
+            : 'Save these ${files.length} files in DUH?',
+        subtitle = [
+          _savedIn(files),
+          if (alsoPicked > 0) 'Also saves $alsoPicked ${alsoPicked == 1 ? 'file' : 'files'} you picked earlier.',
+        ].join(' '),
+        // The suggested message's first line, as it will be once the files
+        // are picked (asking DUH before picking says "Nothing changed").
+        hint = 'What changed? Empty: “Update ${files.length + alsoPicked} ${files.length + alsoPicked == 1 ? 'file' : 'files'}”',
+        always = files.length == 1 ? 'Always save this file without asking' : 'Always save these without asking',
+        never = files.length == 1 ? 'Don\'t ask about this file' : 'Don\'t ask about these',
+        names = files.map(_name).toList();
+
+  final String title, subtitle, hint, always, never;
+  final List<String> names;
+
+  static String _name(String path) => path.split('/').last;
+
+  static String _savedIn(List<String> files) {
+    final editors = files.map(editorFor).toSet();
+    final editor = editors.length == 1 ? editors.single : null;
+    final what = files.length == 1 ? 'it' : 'them';
+    return editor == null ? 'You just saved $what.' : 'You just saved $what in $editor.';
+  }
+}
+
 /// What someone chose about quick save for a file, per space.
 enum QuickSaveChoice {
   /// Save it without asking.

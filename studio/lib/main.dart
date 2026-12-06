@@ -29,6 +29,7 @@ Future<void> main(List<String> args) async {
 
   final app = AppState(engine, window: ChannelWindow());
   await app.loadSettings();
+  if (app.quickSaveOn) unawaited(app.window.prepare());
   await app.loadRecent();
   // A folder given on the command line opens straight away.
   final folder = args.where((a) => !a.startsWith('-')).firstOrNull;
