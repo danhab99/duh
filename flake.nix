@@ -3,6 +3,10 @@
 
   inputs = {
     nixpkgs.url      = "github:NixOS/nixpkgs/nixos-unstable";
+    # Intel Macs build from this nixpkgs and never a newer one: nixpkgs is
+    # dropping them. It's the one DUH 0.3.3's Intel Mac files were built
+    # with, so `nix flake update` can't take them away.
+    nixpkgs-intel-mac.url = "github:NixOS/nixpkgs/331800de5053fcebacf6813adb5db9c9dca22a0c";
     rust-overlay.url = "github:oxalica/rust-overlay";
     flake-utils.url  = "github:numtide/flake-utils";
     # Packs DUH Studio and everything it needs into one AppImage file.
@@ -16,11 +20,11 @@
     };
   };
 
-  outputs = { self, nixpkgs, rust-overlay, flake-utils, nix-appimage, ... }:
+  outputs = { self, nixpkgs, nixpkgs-intel-mac, rust-overlay, flake-utils, nix-appimage, ... }:
     flake-utils.lib.eachDefaultSystem (system:
       let
         overlays = [ (import rust-overlay) ];
-        pkgs = import nixpkgs {
+        pkgs = import (if system == "x86_64-darwin" then nixpkgs-intel-mac else nixpkgs) {
           inherit system overlays;
         };
 
