@@ -16,19 +16,19 @@ pub struct ShowCommand {
 pub fn show(space: &mut Space, cmd: &ShowCommand) -> Result<(), Box<dyn Error>> {
     let version = history::resolve(space, &cmd.commit.clone().unwrap_or(ObjectReference::Ref("HEAD".into())))?;
     if version.is_zero() {
-        println!("No saves yet");
+        lib::outln!("No saves yet");
         return Ok(());
     }
     let d = history::inspect(space, version)?;
-    println!("version {}", crate::colors::cyan(&version.to_string()));
+    lib::outln!("version {}", crate::colors::cyan(&version.to_string()));
     if !d.info.previous.is_zero() {
-        println!("previous: {}", crate::colors::dim(&d.info.previous.to_string()));
+        lib::outln!("previous: {}", crate::colors::dim(&d.info.previous.to_string()));
     }
-    println!("saved by: {} {}", crate::when::person(&d.info.author_name, &d.info.author_email), crate::when::utc(d.info.time));
-    println!("\n    {}\n", d.info.message);
-    println!("{}", crate::colors::bold("files:"));
+    lib::outln!("saved by: {} {}", crate::when::person(&d.info.author_name, &d.info.author_email), crate::when::utc(d.info.time));
+    lib::outln!("\n    {}\n", d.info.message);
+    lib::outln!("{}", crate::colors::bold("files:"));
     for f in &d.files {
-        println!("  {} -> {}", crate::colors::cyan(&f.path), crate::colors::green(&f.version.to_string()));
+        lib::outln!("  {} -> {}", crate::colors::cyan(&f.path), crate::colors::green(&f.version.to_string()));
     }
     Ok(())
 }

@@ -36,7 +36,7 @@ pub fn forget(space: &mut Space, cmd: &ForgetCommand) -> Result<(), Box<dyn Erro
     let paths = repo_paths(space, &cmd.paths)?;
     lib::ops::files::forget(space, &paths)?;
     for p in paths {
-        println!("Forgot {} (the file stays on disk)", p);
+        lib::outln!("Forgot {} (the file stays on disk)", p);
     }
     Ok(())
 }
@@ -48,7 +48,7 @@ pub fn rm(space: &mut Space, cmd: &RmCommand) -> Result<(), Box<dyn Error>> {
     let paths = repo_paths(space, &cmd.paths)?;
     lib::ops::files::delete(space, &paths, cmd.force)?;
     for p in paths {
-        println!("Deleted {}", p);
+        lib::outln!("Deleted {}", p);
     }
     Ok(())
 }

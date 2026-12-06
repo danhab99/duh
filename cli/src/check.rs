@@ -17,7 +17,7 @@ pub struct CheckCommand {
 pub fn check(space: &mut Space, cmd: &CheckCommand) -> Result<(), Box<dyn Error>> {
     let mut target = match &cmd.place {
         Some(name) => {
-            println!("Checking the place '{}'", name);
+            lib::outln!("Checking the place '{}'", name);
             space.get_remote_by_name(name)?
         }
         None => space.clone(),
@@ -30,10 +30,10 @@ pub fn check(space: &mut Space, cmd: &CheckCommand) -> Result<(), Box<dyn Error>
             CheckStep::Picked => "picked files",
             CheckStep::Solids => "solid copies",
         };
-        println!("{}", colors::dim(&format!("  checking {}…", what)));
+        lib::outln!("{}", colors::dim(&format!("  checking {}…", what)));
     })?;
 
-    println!(
+    lib::outln!(
         "Checked {}, {}, {}, {} and {}.",
         colors::count(report.objects as u64, "stored piece", "stored pieces"),
         colors::count(report.saves as u64, "save", "saves"),
@@ -43,11 +43,11 @@ pub fn check(space: &mut Space, cmd: &CheckCommand) -> Result<(), Box<dyn Error>
     );
 
     if report.is_intact() {
-        println!("{}", colors::green("Everything is intact: every save reads back exactly as it was saved."));
+        lib::outln!("{}", colors::green("Everything is intact: every save reads back exactly as it was saved."));
         return Ok(());
     }
     for problem in &report.problems {
-        println!("  {} {}", colors::red("✗"), problem);
+        lib::outln!("  {} {}", colors::red("✗"), problem);
     }
     Err(format!("found {}", colors::count(report.problems.len() as u64, "problem", "problems")).into())
 }

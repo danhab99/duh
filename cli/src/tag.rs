@@ -25,14 +25,14 @@ pub struct TagCommand {
 pub fn tag(space: &mut Space, cmd: &TagCommand) -> Result<(), Box<dyn Error>> {
     if let Some(name) = &cmd.delete {
         refs::remove_label(space, name)?;
-        println!("Removed label {}", name);
+        lib::outln!("Removed label {}", name);
     } else if let (Some(name), false) = (&cmd.name, cmd.list) {
         let version = cmd.commit.clone().map(ObjectReference::from);
         let at = refs::add_label(space, name, version.as_ref())?;
-        println!("Labelled {} as {}", &at.to_string()[..12], name);
+        lib::outln!("Labelled {} as {}", &at.to_string()[..12], name);
     } else {
         for l in refs::labels(space)? {
-            println!("{} -> {}", l.name, l.version.to_string());
+            lib::outln!("{} -> {}", l.name, l.version.to_string());
         }
     }
     Ok(())

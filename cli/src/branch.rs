@@ -28,19 +28,19 @@ pub fn branch(space: &mut Space, cmd: &BranchCommand) -> Result<(), Box<dyn Erro
     if let Some(name) = &cmd.name {
         let start = cmd.start.clone().map(ObjectReference::from);
         let at = refs::start_draft(space, name, start.as_ref())?;
-        println!("Started draft {} at {} (`duh open {}` to switch to it)", name, &at.to_string()[..12], name);
+        lib::outln!("Started draft {} at {} (`duh open {}` to switch to it)", name, &at.to_string()[..12], name);
     } else if let Some(name) = &cmd.delete {
         refs::delete_draft(space, name)?;
-        println!("Deleted draft {}", name);
+        lib::outln!("Deleted draft {}", name);
     } else if let Some(name) = &cmd.rename {
         refs::rename_draft(space, name)?;
-        println!("Renamed the draft to {}", name);
+        lib::outln!("Renamed the draft to {}", name);
     } else if let Some(set) = &cmd.set {
         let at = refs::move_draft(space, &ObjectReference::from(set.clone()))?;
-        println!("Moved the draft to {}", &at.to_string()[..12]);
+        lib::outln!("Moved the draft to {}", &at.to_string()[..12]);
     } else {
         for d in refs::drafts(space)? {
-            println!("{} {}", if d.open { "*" } else { " " }, d.name);
+            lib::outln!("{} {}", if d.open { "*" } else { " " }, d.name);
         }
     }
     Ok(())

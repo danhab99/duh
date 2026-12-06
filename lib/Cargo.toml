@@ -75,3 +75,7 @@ panic = "deny"
 unreachable = "deny"
 todo = "deny"
 unimplemented = "deny"
+# Printing goes through lib::out, which stops quietly instead of panicking
+# when output can't be written (a closed pipe: `duh history | head`).
+print_stdout = "deny"
+print_stderr = "deny"

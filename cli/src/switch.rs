@@ -16,6 +16,6 @@ pub struct SwitchCommand {
 
 pub fn switch(space: &mut Space, cmd: &SwitchCommand) -> Result<(), Box<dyn Error>> {
     lib::ops::refs::open_draft(space, &cmd.name, cmd.create)?;
-    println!("{} {}", crate::colors::cyan("Opened draft"), cmd.name);
+    lib::outln!("{} {}", crate::colors::cyan("Opened draft"), cmd.name);
     Ok(())
 }

@@ -32,7 +32,7 @@ pub fn diff(space: &mut Space, cmd: &DiffCommand) -> Result<(), Box<dyn Error>> 
             Difference::Deleted => " (deleted)",
             Difference::Missing => " (missing from your files)",
         };
-        println!("{}{}", crate::colors::bold(&space.display_path(&cwd, &c.path)), label);
+        lib::outln!("{}{}", crate::colors::bold(&space.display_path(&cwd, &c.path)), label);
         if c.strip.is_empty() {
             continue;
         }
@@ -49,7 +49,7 @@ pub fn diff(space: &mut Space, cmd: &DiffCommand) -> Result<(), Box<dyn Error>> 
 /// ```
 pub fn print_strip(strip: &[lib::ops::Span]) {
     let entries: Vec<_> = strip.iter().map(display::span_to_entry).collect();
-    println!("{}", crate::colors::plain(&display::format_diff_bar(&display::generate_diff_bar(&entries))));
+    lib::outln!("{}", crate::colors::plain(&display::format_diff_bar(&display::generate_diff_bar(&entries))));
     // Only the parts there are: a new file is all added.
     let (added, removed, kept) = strip_totals(strip);
     let mut parts = Vec::new();
@@ -62,5 +62,5 @@ pub fn print_strip(strip: &[lib::ops::Span]) {
     if kept > 0 {
         parts.push(crate::colors::dim(&format!("={}", fmt_bytes(kept))));
     }
-    println!("  {}", parts.join("  "));
+    lib::outln!("  {}", parts.join("  "));
 }

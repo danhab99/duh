@@ -88,7 +88,7 @@ pub fn clone(
     options: &[(String, String)],
 ) -> Result<(), Box<dyn Error>> {
     lib::ops::sharing::get(url, &PathBuf::from(dest_dir), remote_branch, bare, options)?;
-    println!("{} {} -> {}", crate::colors::cyan("Got"), crate::colors::green(url), crate::colors::green(dest_dir));
+    lib::outln!("{} {} -> {}", crate::colors::cyan("Got"), crate::colors::green(url), crate::colors::green(dest_dir));
     Ok(())
 }
 
@@ -113,7 +113,7 @@ fn short(h: Hash) -> String {
 pub fn send(space: &mut Space, cmd: &SendCommand) -> Result<(), Box<dyn Error>> {
     let place = cmd.place.as_deref().unwrap_or("origin");
     let t = lib::ops::sharing::send(space, place, cmd.draft.as_deref(), cmd.force)?;
-    println!(
+    lib::outln!(
         "{} {} -> {}/{} ({}..{}): {}",
         crate::colors::cyan("Sent"),
         t.source_draft,
@@ -129,7 +129,7 @@ pub fn send(space: &mut Space, cmd: &SendCommand) -> Result<(), Box<dyn Error>> 
 pub fn receive(space: &mut Space, cmd: &ReceiveCommand) -> Result<(), Box<dyn Error>> {
     let place = cmd.place.as_deref().unwrap_or("origin");
     let t = lib::ops::sharing::receive(space, place, cmd.draft.as_deref(), cmd.into.as_deref())?;
-    println!(
+    lib::outln!(
         "{} {}/{} -> {} ({}..{}): {}",
         crate::colors::cyan("Received"),
         t.place,

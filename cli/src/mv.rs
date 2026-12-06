@@ -28,6 +28,6 @@ pub fn mv(space: &mut Space, cmd: &MvCommand) -> Result<(), Box<dyn Error>> {
     let dest = space.repo_path_from(&cwd, &dest_arg.to_string_lossy())?;
 
     lib::ops::files::rename(space, &src, &dest)?;
-    println!("Renamed {} -> {}", src, dest);
+    lib::outln!("Renamed {} -> {}", src, dest);
     Ok(())
 }

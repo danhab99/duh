@@ -42,7 +42,7 @@ impl PickPrinter {
     pub fn on(&mut self, event: PickEvent) {
         match event {
             PickEvent::Start { path, size } => {
-                println!("-- Picking {}", path);
+                lib::outln!("-- Picking {}", path);
                 // The live bars redraw as they go, which only makes sense
                 // in a terminal; logs and pipes get the summary alone.
                 if crate::colors::enabled() {
@@ -63,9 +63,9 @@ impl PickPrinter {
                 }
                 Picked::Unchanged { path } => {
                     self.printer = None;
-                    println!("{}", crate::colors::dim(&format!("{} hasn't changed since the last save", path)));
+                    lib::outln!("{}", crate::colors::dim(&format!("{} hasn't changed since the last save", path)));
                 }
-                Picked::Deletion { path } => println!("-- Picking the deletion of {}", path),
+                Picked::Deletion { path } => lib::outln!("-- Picking the deletion of {}", path),
             },
         }
     }
@@ -74,7 +74,7 @@ impl PickPrinter {
 fn pick_under(space: &mut Space, report: &Look, prefix: &str, tracked_only: bool) -> Result<(), Box<dyn Error>> {
     let mut out = PickPrinter::new();
     if pick::pick_under(space, report, prefix, tracked_only, |e| out.on(e))?.is_empty() {
-        println!("{}", crate::colors::dim("Nothing to pick"));
+        lib::outln!("{}", crate::colors::dim("Nothing to pick"));
     }
     Ok(())
 }
@@ -96,7 +96,7 @@ pub fn stage(space: &mut Space, cmd: &StageCommand) -> Result<(), Box<dyn Error>
             pick::pick_file(space, &repo_path, |e| out.on(e))?;
             continue;
         }
-        println!("{} {}", crate::colors::cyan("Picking"), pattern);
+        lib::outln!("{} {}", crate::colors::cyan("Picking"), pattern);
 
         if path.is_dir() {
             let root = space.get_path_in_worktree("")?.canonicalize()?;
@@ -113,7 +113,7 @@ pub fn stage(space: &mut Space, cmd: &StageCommand) -> Result<(), Box<dyn Error>
         if let Ok(repo_path) = space.repo_path_from(&cwd, pattern) {
             if tracked.binary_search(&repo_path).is_ok() {
                 pick::pick_deletion(space, &repo_path)?;
-                println!("-- Picking the deletion of {}", repo_path);
+                lib::outln!("-- Picking the deletion of {}", repo_path);
                 continue;
             }
         }

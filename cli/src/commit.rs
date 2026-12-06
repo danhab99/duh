@@ -50,7 +50,7 @@ pub fn commit(space: &mut Space, cmd: &CommitCommand) -> Result<(), Box<dyn Erro
             let cwd = std::env::current_dir()?;
             let display_space = space.clone();
             let msg = save::suggest_message(space, |p| display_space.display_path(&cwd, p))?;
-            println!(
+            lib::outln!(
                 "{} {}",
                 crate::colors::dim("Generated message:"),
                 crate::colors::bold(msg.lines().next().unwrap_or(""))
@@ -61,7 +61,7 @@ pub fn commit(space: &mut Space, cmd: &CommitCommand) -> Result<(), Box<dyn Erro
     };
 
     let saved = save::save(space, &message, cmd.allow_empty)?;
-    println!(
+    lib::outln!(
         "[{} {}] {}",
         crate::colors::green(saved.draft.as_deref().unwrap_or("no draft")),
         crate::colors::cyan(&saved.version.to_string()[..12]),

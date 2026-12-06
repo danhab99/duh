@@ -61,7 +61,7 @@ pub fn verbose_enabled() -> bool {
 macro_rules! vlog {
     ($($arg:tt)*) => {
         if $crate::utils::verbose_enabled() {
-            println!($($arg)*);
+            $crate::outln!($($arg)*);
         }
     };
 }

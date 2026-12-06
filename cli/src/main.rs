@@ -35,7 +35,7 @@ fn main() {
     if let [_, flag, dir] = args.as_slice() {
         if flag == "__man" {
             if let Err(e) = man::write(std::path::Path::new(dir)) {
-                eprintln!("{} {}", colors::red("error:"), e);
+                lib::errln!("{} {}", colors::red("error:"), e);
                 std::process::exit(1);
             }
             return;
@@ -43,7 +43,11 @@ fn main() {
     }
 
     if let Err(e) = run() {
-        eprintln!("{} {}", colors::red("error:"), e);
+        lib::errln!("{} {}", colors::red("error:"), e);
+        std::process::exit(1);
+    }
+    // Output that couldn't be written (a full disk; a closed pipe is fine).
+    if lib::out::failed() {
         std::process::exit(1);
     }
 }

@@ -44,6 +44,6 @@ pub fn reset(space: &mut Space, cmd: &ResetCommand) -> Result<(), Box<dyn Error>
         Rewind::KeepFiles => "your files are unchanged",
         Rewind::Discard => "your files match it",
     };
-    println!("{} to {} ({})", crate::colors::green("Rewound"), crate::colors::cyan(&target.to_string()[..12]), what);
+    lib::outln!("{} to {} ({})", crate::colors::green("Rewound"), crate::colors::cyan(&target.to_string()[..12]), what);
     Ok(())
 }

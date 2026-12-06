@@ -16,7 +16,7 @@ pub fn status(space: &mut Space, _cmd: &StatusCommand) -> Result<(), Box<dyn Err
         Some(name) => name.clone(),
         None => format!("none (looking at version {})", &report.head.to_string()[..12]),
     };
-    println!("On draft {}", crate::colors::green(&draft));
+    lib::outln!("On draft {}", crate::colors::green(&draft));
 
     let picked: Vec<String> = report
         .picked
@@ -44,15 +44,15 @@ pub fn status(space: &mut Space, _cmd: &StatusCommand) -> Result<(), Box<dyn Err
             continue;
         }
         any = true;
-        println!();
-        println!("{}", color(title));
+        lib::outln!();
+        lib::outln!("{}", color(title));
         for p in paths {
-            println!("  {}", color(&p));
+            lib::outln!("  {}", color(&p));
         }
     }
     if !any {
-        println!();
-        println!("{}", crate::colors::dim("Nothing here yet. Use `duh pick <file>` to start tracking files."));
+        lib::outln!();
+        lib::outln!("{}", crate::colors::dim("Nothing here yet. Use `duh pick <file>` to start tracking files."));
     }
     Ok(())
 }

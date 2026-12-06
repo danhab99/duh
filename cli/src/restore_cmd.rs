@@ -51,8 +51,8 @@ pub fn restore(space: &mut Space, cmd: &RestoreCommand) -> Result<(), Box<dyn Er
     lib::ops::files::bring_back(space, &repo_paths, cmd.source.as_ref(), as_path.as_deref())?;
     for p in &repo_paths {
         match &cmd.as_path {
-            Some(a) => println!("Brought back {} as {}", p, Path::new(a).display()),
-            None => println!("Brought back {}", p),
+            Some(a) => lib::outln!("Brought back {} as {}", p, Path::new(a).display()),
+            None => lib::outln!("Brought back {}", p),
         }
     }
     Ok(())

@@ -68,18 +68,18 @@ pub fn remote(
         RemoteAction::List { verbose } => {
             let remotes = space.list_remotes()?;
             if remotes.is_empty() {
-                println!("No places yet (`duh places add <name> <url>`).");
+                lib::outln!("No places yet (`duh places add <name> <url>`).");
                 return Ok(());
             }
 
             if *verbose {
                 for (name, url) in remotes {
-                    println!(
+                    lib::outln!(
                         "{}\t{} (receive)",
                         crate::colors::cyan(&name),
                         url
                     );
-                    println!(
+                    lib::outln!(
                         "{}\t{} (send)",
                         crate::colors::cyan(&name),
                         url
@@ -87,7 +87,7 @@ pub fn remote(
                 }
             } else {
                 for (name, _) in remotes {
-                    println!("{}", crate::colors::cyan(&name));
+                    lib::outln!("{}", crate::colors::cyan(&name));
                 }
             }
         }
@@ -97,7 +97,7 @@ pub fn remote(
                 .map(|o| lib::store::parse_option(o))
                 .collect::<Result<Vec<_>, _>>()?;
             space.add_remote_with_options(name, url, &options)?;
-            println!(
+            lib::outln!(
                 "{} the place {} at {}. `duh send {}` copies your saves there.",
                 crate::colors::green("Added"),
                 crate::colors::cyan(name),
@@ -107,7 +107,7 @@ pub fn remote(
         }
         RemoteAction::Remove { name } => {
             space.remove_remote(name)?;
-            println!(
+            lib::outln!(
                 "{} the place {} (nothing stored there was deleted)",
                 crate::colors::green("Removed"),
                 crate::colors::cyan(name)
@@ -115,7 +115,7 @@ pub fn remote(
         }
         RemoteAction::Rename { old_name, new_name } => {
             space.rename_remote(old_name, new_name)?;
-            println!(
+            lib::outln!(
                 "{} the place {} to {}",
                 crate::colors::green("Renamed"),
                 crate::colors::cyan(old_name),
@@ -124,12 +124,12 @@ pub fn remote(
         }
         RemoteAction::GetUrl { name } => {
             let url = space.get_remote_url(name)?;
-            println!("{}", url);
+            lib::outln!("{}", url);
         }
         RemoteAction::SetUrl { name, url } => {
             lib::store::validate_url(url)?;
             space.set_remote_url(name, &lib::store::normalize_url(url)?)?;
-            println!(
+            lib::outln!(
                 "{} place '{}' -> {}",
                 crate::colors::green("set url"),
                 crate::colors::cyan(name),

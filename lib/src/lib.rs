@@ -1,5 +1,6 @@
 pub mod hash;
 pub mod utils;
+pub mod out;
 pub mod diff;
 pub mod error;
 pub mod objects;

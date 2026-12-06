@@ -15,9 +15,9 @@ pub struct UnstageCommand {
 pub fn unpick_paths(space: &mut Space, repo_paths: &[String]) -> Result<(), Box<dyn Error>> {
     for (p, was_picked) in lib::ops::pick::unpick(space, repo_paths)? {
         if was_picked {
-            println!("Un-picked {}", p);
+            lib::outln!("Un-picked {}", p);
         } else {
-            println!("{}", crate::colors::dim(&format!("{} wasn't picked", p)));
+            lib::outln!("{}", crate::colors::dim(&format!("{} wasn't picked", p)));
         }
     }
     Ok(())

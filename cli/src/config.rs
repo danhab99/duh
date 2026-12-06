@@ -30,11 +30,11 @@ pub fn config(space: &Space, cmd: &ConfigCommand) -> Result<(), Box<dyn Error>> 
     match &cmd.action {
         ConfigAction::Get { key } => {
             let val = space.get_config_value(key)?;
-            println!("{}", val);
+            lib::outln!("{}", val);
         }
         ConfigAction::Set { key, value } => {
             space.set_config_value(key, value)?;
-            println!(
+            lib::outln!(
                 "{} {} = {}",
                 crate::colors::green("set"),
                 crate::colors::cyan(key),

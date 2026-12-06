@@ -57,13 +57,13 @@ impl ProgressPrinter {
         match event {
             DedupProgress::OldChunk { index: _, len } => {
                 if !self.old_started {
-                    print!("Old [");
+                    crate::out!("Old [");
                     self.old_started = true;
                 }
                 self.old_bytes += len as u64;
                 let target = (self.old_bytes / self.bytes_per_col).min(MAX_COLS);
                 while self.old_cols < target {
-                    print!("{}", rainbow_block(self.old_cols));
+                    crate::out!("{}", rainbow_block(self.old_cols));
                     self.old_cols += 1;
                 }
                 let _ = io::stdout().flush();
@@ -75,9 +75,9 @@ impl ProgressPrinter {
             } => {
                 if !self.new_started {
                     if self.old_started {
-                        println!("]");
+                        crate::outln!("]");
                     }
-                    print!("New [");
+                    crate::out!("New [");
                     self.new_started = true;
                 }
                 self.new_bytes += len as u64;
@@ -88,7 +88,7 @@ impl ProgressPrinter {
                     } else {
                         white_block()
                     };
-                    print!("{}", block);
+                    crate::out!("{}", block);
                     self.new_cols += 1;
                 }
                 let _ = io::stdout().flush();
@@ -98,7 +98,7 @@ impl ProgressPrinter {
 
     pub fn finish(&self) {
         if self.old_started || self.new_started {
-            println!("]");
+            crate::outln!("]");
         }
     }
 }

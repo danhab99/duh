@@ -17,9 +17,9 @@ pub fn init(cmd: &InitCommand) -> Result<(), Box<dyn Error>> {
     let _ = Space::init(lib::store::local(&duh_dir)?, worktree)?;
 
     if cmd.bare {
-        println!("{}", crate::colors::green("Started a bare space here (history only, for sharing)"));
+        lib::outln!("{}", crate::colors::green("Started a bare space here (history only, for sharing)"));
     } else {
-        println!("{}", crate::colors::green("Started a new space here. `duh pick <file>` to begin tracking files."));
+        lib::outln!("{}", crate::colors::green("Started a new space here. `duh pick <file>` to begin tracking files."));
     }
     Ok(())
 }
