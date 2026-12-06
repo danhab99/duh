@@ -147,7 +147,8 @@
         "nix-appimage": "nix-appimage",
         "nixpkgs": "nixpkgs",
         "nixpkgs-intel-mac": "nixpkgs-intel-mac",
-        "rust-overlay": "rust-overlay"
+        "rust-overlay": "rust-overlay",
+        "rust-overlay-intel-mac": "rust-overlay-intel-mac"
       }
     },
     "rust-overlay": {
@@ -165,6 +166,27 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "rust-overlay-intel-mac": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-intel-mac"
+        ]
+      },
+      "locked": {
+        "lastModified": 1780802404,
+        "narHash": "sha256-bGtIUeLb0yChX4h6hB40OOCwcYhcpQZHXSDvZGdWgeM=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "8e596a8430f2ce54d55c742198187d6945a5501e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "8e596a8430f2ce54d55c742198187d6945a5501e",
         "type": "github"
       }
     },
