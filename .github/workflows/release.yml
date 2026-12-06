@@ -45,11 +45,16 @@ jobs:
             runner: ubuntu-24.04-arm
           - system: aarch64-darwin
             runner: macos-15
+          - system: x86_64-darwin
+            runner: macos-15-intel
+            # The last Nix made for Intel Macs; newer ones can't be installed.
+            nix: https://releases.nixos.org/nix/nix-2.35.6/install
     name: build (${{ matrix.system }})
     uses: ./.github/workflows/nix.yml
     with:
       system: ${{ matrix.system }}
       runner: ${{ matrix.runner }}
+      nix: ${{ matrix.nix || '' }}
       release: true
     permissions:
       contents: read
@@ -96,14 +101,16 @@ jobs:
             printf '\n## Which file do I need?\n\n| Your computer | Download |\n|---|---|\n'
             row "**Windows** 10 or 11" duh-studio-windows.exe
             row "**Mac** with an Apple chip (M1 or newer). Experimental" duh-studio-mac-m1-or-newer.zip
+            row "**Mac** with an Intel chip. Experimental" duh-studio-mac-intel.zip
             row "**Linux** on most PCs and laptops (Intel or AMD)" duh-studio-linux-intel-amd.AppImage
             row "**Linux** on a 64-bit ARM computer" duh-studio-linux-arm.AppImage
             printf '\n**Only if you want to type commands in a terminal instead of using the app:**\n\n| Your computer | Download |\n|---|---|\n'
             row "Windows" duh-command-line-windows.exe
             row "Mac with an Apple chip (M1 or newer). Experimental" duh-command-line-mac-m1-or-newer.tar.gz
+            row "Mac with an Intel chip. Experimental" duh-command-line-mac-intel.tar.gz
             row "Linux on most PCs and laptops (Intel or AMD)" duh-command-line-linux-intel-amd.tar.gz
             row "Linux on a 64-bit ARM computer" duh-command-line-linux-arm.tar.gz
-            printf '\nOn a Mac, **Apple menu → About This Mac** names the chip; DUH has no download for Intel ones. On Linux, the command **uname -m** says **x86_64** for Intel or AMD and **aarch64** for ARM.\n'
+            printf '\nOn a Mac, **Apple menu → About This Mac** names the chip. On Linux, the command **uname -m** says **x86_64** for Intel or AMD and **aarch64** for ARM.\n'
             printf '\n[How to open it the first time](https://github.com/%s#install)\n' "$REPO"
           } >> notes
           gh release create "$TAG" result/* --repo "$REPO" --title "$title" --notes-file notes

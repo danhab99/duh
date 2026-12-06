@@ -17,9 +17,7 @@
   };
 
   outputs = { self, nixpkgs, rust-overlay, flake-utils, nix-appimage, ... }:
-    # Not Intel Macs: Nix and nixpkgs no longer support them, and Apple and
-    # GitHub are stopping too.
-    flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ] (system:
+    flake-utils.lib.eachDefaultSystem (system:
       let
         overlays = [ (import rust-overlay) ];
         pkgs = import nixpkgs {
@@ -669,6 +667,10 @@
           aarch64-darwin = {
             "duh-studio-mac-m1-or-newer.zip" = studioMacos.zip;
             "duh-command-line-mac-m1-or-newer.tar.gz" = cliTarball duhMacos;
+          };
+          x86_64-darwin = {
+            "duh-studio-mac-intel.zip" = studioMacos.zip;
+            "duh-command-line-mac-intel.tar.gz" = cliTarball duhMacos;
           };
         }.${system};
 

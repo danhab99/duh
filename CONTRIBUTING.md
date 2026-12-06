@@ -152,8 +152,8 @@ The version is in `flake.nix` and nowhere else; Nix puts it into everything
 it builds. The tag's message becomes the release: its first line the title,
 the rest the notes.
 
-CI builds `nix build .#ci` from that commit on three machines (Linux on
-x86_64 and ARM, and an Apple silicon Mac) and attaches the files. `.#ci` holds
+CI builds `nix build .#ci` from that commit on four machines (Linux and
+macOS, each on x86_64 and ARM) and attaches the files. `.#ci` holds
 only what the machine building it can make: each makes its own app and command
 line, and x86_64 Linux makes the Windows ones too. To try all of that without
 publishing, push to the `release-targets` branch.
