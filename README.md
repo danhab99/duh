@@ -28,6 +28,9 @@ nix run github:danhab99/duh#duh
 nix run github:danhab99/duh#studio
 ```
 
+On a Mac with an Intel chip, newer Nix won't install; use the last one made
+for Intel Macs: `sh <(curl -L https://releases.nixos.org/nix/nix-2.35.6/install)`.
+
 Each [release](https://github.com/danhab99/duh/releases) has files that
 need nothing else installed:
 
