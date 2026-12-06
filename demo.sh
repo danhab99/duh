@@ -473,6 +473,15 @@ run history --oneline -n 3
 [[ "$("$DUH" history --oneline -n 3 | plain | grep -cE '^[0-9a-f]{12} .+')" == 3 ]] ||
     fail "log --oneline should print 3 '<hash> <subject>' lines"
 ok "log --oneline prints one '<hash> <subject>' line per commit"
+# A reader that stops early (`duh history | head`) closes the pipe; duh
+# stops printing quietly instead of panicking. The pause makes sure the
+# reader is gone before duh writes, every time.
+pipe_err=$(mktemp)
+{ (sleep 0.2; "$DUH" history) 2> "$pipe_err"; echo "$?" > "$pipe_err.status"; } | true
+[[ "$(cat "$pipe_err.status")" == 0 && ! -s "$pipe_err" ]] ||
+    fail "history into a closed pipe: exit $(cat "$pipe_err.status"), said: $(cat "$pipe_err")"
+rm -f "$pipe_err" "$pipe_err.status"
+ok "history into a pipe its reader closed ends quietly"
 REL=$("$DUH" history -n 1 release-1 | plain | awk '/^version /{print $2}')
 for ref in HEAD~1 HEAD^ "${REL:0:7}" "${REL:0:12}"; do
     rm -f "$VERIFICATION_DIR/ref.bin"
