@@ -79,9 +79,39 @@ impl Store {
     /// old bytes or the new ones, never part of either.
     pub fn set(&self, key: &str, bytes: Vec<u8>) -> SpaceResult<()> {
         match &self.0 {
-            Backend::Local(root) => local_set(root, key, &bytes),
+            Backend::Local(root) => local_set(root, key, &bytes, false),
             Backend::Remote(op) => block_on(op.write(key, bytes)).map(|_| ()).map_err(Into::into),
         }
+    }
+
+    /// [`set`](Self::set), for bytes only this computer's user may read
+    /// (a space's settings hold places' passwords and keys): on a local
+    /// disk the file is made readable by its owner alone (mode 600) before
+    /// anything is written to it. Elsewhere, an ordinary write.
+    pub fn set_private(&self, key: &str, bytes: Vec<u8>) -> SpaceResult<()> {
+        match &self.0 {
+            Backend::Local(root) => local_set(root, key, &bytes, true),
+            Backend::Remote(_) => self.set(key, bytes),
+        }
+    }
+
+    /// Make the file at `key` readable by its owner alone, if it's on a
+    /// local disk and others can read it (a space made before DUH did this
+    /// for its settings).
+    pub fn make_private(&self, key: &str) -> SpaceResult<()> {
+        #[cfg(unix)]
+        if let Backend::Local(root) = &self.0 {
+            use std::os::unix::fs::PermissionsExt;
+            let path = local_path(root, key);
+            if let Ok(meta) = std::fs::metadata(&path) {
+                if meta.permissions().mode() & 0o077 != 0 {
+                    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+                }
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = key;
+        Ok(())
     }
 
     /// Whether `key` holds bytes; for a key ending in `/`, whether that
@@ -179,7 +209,7 @@ fn local_path(root: &Path, key: &str) -> PathBuf {
 
 /// Write to a fresh file in `.tmp/`, then rename it into place: renaming
 /// within one filesystem replaces the target in one step.
-fn local_set(root: &Path, key: &str, bytes: &[u8]) -> SpaceResult<()> {
+fn local_set(root: &Path, key: &str, bytes: &[u8], private: bool) -> SpaceResult<()> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let dest = local_path(root, key);
     let tmp_dir = root.join(LOCAL_TMP);
@@ -189,7 +219,7 @@ fn local_set(root: &Path, key: &str, bytes: &[u8]) -> SpaceResult<()> {
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
-    std::fs::write(&tmp, bytes)?;
+    write_new(&tmp, bytes, private)?;
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -198,6 +228,23 @@ fn local_set(root: &Path, key: &str, bytes: &[u8]) -> SpaceResult<()> {
         return Err(e.into());
     }
     Ok(())
+}
+
+/// Write a new file; a private one is readable by its owner alone from
+/// the moment it exists (on Unix: mode 600; on Windows, files in a user's
+/// own folders are already theirs).
+fn write_new(path: &Path, bytes: &[u8], private: bool) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    if private {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    #[cfg(not(unix))]
+    let _ = private;
+    options.open(path)?.write_all(bytes)
 }
 
 fn local_list(root: &Path, prefix: &str, deep: bool, out: &mut Vec<Entry>) -> SpaceResult<()> {
@@ -518,6 +565,39 @@ mod tests {
         assert!(pairs.contains(&("endpoint".into(), "https://dav.example.com:8443".into())));
         assert!(pairs.contains(&("username".into(), "user".into())));
         assert!(pairs.contains(&("password".into(), "pw".into())));
+    }
+
+    #[cfg(unix)]
+    fn mode(dir: &Path, key: &str) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(dir.join(key)).unwrap().permissions().mode() & 0o777
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn private_values_are_readable_by_their_owner_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = local(dir.path()).unwrap();
+        store.set_private("config", b"secret_access_key = \"x\"".to_vec()).unwrap();
+        assert_eq!(mode(dir.path(), "config"), 0o600);
+        // Written again, still private.
+        store.set_private("config", b"y".to_vec()).unwrap();
+        assert_eq!(mode(dir.path(), "config"), 0o600);
+        assert_eq!(store.get("config").unwrap().unwrap(), b"y");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_readable_file_can_be_made_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let store = local(dir.path()).unwrap();
+        store.set("config", b"x".to_vec()).unwrap();
+        std::fs::set_permissions(dir.path().join("config"), std::fs::Permissions::from_mode(0o644)).unwrap();
+        store.make_private("config").unwrap();
+        assert_eq!(mode(dir.path(), "config"), 0o600);
+        // Nothing there is fine too.
+        store.make_private("nothing").unwrap();
     }
 
     #[test]

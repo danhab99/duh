@@ -73,6 +73,9 @@ impl Space {
         if !Space::is_space(&filesystem)? {
             return Err("no DUH space here (the store has no config)".into());
         }
+        // Settings hold places' passwords and keys; a space made before DUH
+        // kept them private gets that now. A read-only disk still opens.
+        let _ = filesystem.make_private("config");
         let content = String::from_utf8(filesystem.get("config")?.ok_or("the space has no config")?)?;
         let config = content.parse::<toml::Table>()?;
 
@@ -310,10 +313,7 @@ impl Space {
             toml::Value::String(name)
         );
 
-        r.write_to_space(
-            r.get_path_in_space_str("config").as_str(),
-            default_config.as_bytes(),
-        )?;
+        r.write_config(default_config.as_bytes())?;
         r.write_to_space(r.get_path_in_space_str("index").as_str(), b"")?;
 
         // refs/main starts empty (interpreted as zero hash); HEAD points to main.
@@ -420,6 +420,13 @@ impl Space {
     pub fn get_ref_path(&self, name: &str) -> String {
         vlog!("space::get_ref_path: name='{}'", name);
         return self.get_path_in_space_str(format!("refs/{}", name).as_str());
+    }
+
+    /// Write the space's settings, which hold places' passwords and keys:
+    /// readable by this computer's user alone.
+    pub fn write_config(&self, content: &[u8]) -> SpaceResult<()> {
+        self.fs.set_private(self.get_path_in_space_str("config").as_str(), Vec::from(content))?;
+        Ok(())
     }
 
     pub fn write_to_space(&self, path: &str, content: &[u8]) -> SpaceResult<()> {
@@ -797,7 +804,7 @@ impl Space {
         }
         section.insert(parts[parts.len() - 1].to_string(), parsed);
 
-        self.write_to_space("config", toml::to_string(&table)?.as_bytes())?;
+        self.write_config(toml::to_string(&table)?.as_bytes())?;
         Ok(())
     }
 
@@ -928,8 +935,7 @@ impl Space {
             toml::Value::String(url.to_string()),
         );
 
-        let config_path = self.get_path_in_space_str("config");
-        self.write_to_space(&config_path, toml::to_string(&table)?.as_bytes())?;
+        self.write_config(toml::to_string(&table)?.as_bytes())?;
         Ok(())
     }
 
@@ -946,8 +952,7 @@ impl Space {
             return Err(DuhError::RemoteNotFound(name.to_string()).into());
         }
 
-        let config_path = self.get_path_in_space_str("config");
-        self.write_to_space(&config_path, toml::to_string(&table)?.as_bytes())?;
+        self.write_config(toml::to_string(&table)?.as_bytes())?;
         Ok(())
     }
 
@@ -966,8 +971,7 @@ impl Space {
 
         remote_section.insert(new_name.to_string(), remote_entry);
 
-        let config_path = self.get_path_in_space_str("config");
-        self.write_to_space(&config_path, toml::to_string(&table)?.as_bytes())?;
+        self.write_config(toml::to_string(&table)?.as_bytes())?;
         Ok(())
     }
 
@@ -1003,8 +1007,7 @@ impl Space {
             toml::Value::String(url.to_string()),
         );
 
-        let config_path = self.get_path_in_space_str("config");
-        self.write_to_space(&config_path, toml::to_string(&table)?.as_bytes())?;
+        self.write_config(toml::to_string(&table)?.as_bytes())?;
         Ok(())
     }
 }
