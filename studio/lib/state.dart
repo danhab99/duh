@@ -93,7 +93,7 @@ class AppState extends ChangeNotifier {
   final _settle = SettleTracker();
 
   /// How big the window is while it's the card.
-  static const cardSize = Size(460, 300);
+  static const cardSize = Size(460, 250);
 
   /// The place sync shows: origin if there is one, else the first.
   PlaceInfo? get primaryPlace {

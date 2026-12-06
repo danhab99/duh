@@ -136,6 +136,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Save scene.blend in DUH?'), findsOneWidget);
       expect(find.text('You just saved it in Blender.'), findsOneWidget);
+      expect(find.text('What changed? Empty: “Update 1 file”'), findsOneWidget);
       await afterGrace(tester);
       await press(tester, LogicalKeyboardKey.enter);
       expect(engine.calls, ['pick scene.blend', 'save Update 1 file']);
@@ -253,11 +254,11 @@ void main() {
       final app = await openApp(tester, engine, window: window);
       await app.noticeSaved(['scene.blend']);
       await tester.pumpAndSettle();
-      expect(window.calls, ['card 460x300']);
+      expect(window.calls, ['card 460x250']);
       expect(app.cardIsWindow, isTrue);
       expect(find.byKey(const ValueKey('quick save window')), findsOneWidget);
       await press(tester, LogicalKeyboardKey.escape);
-      expect(window.calls, ['card 460x300', 'back']);
+      expect(window.calls, ['card 460x250', 'back']);
       expect(app.cardIsWindow, isFalse);
     });
 
@@ -270,7 +271,7 @@ void main() {
       expect(app.cardIsWindow, isFalse);
       expect(find.byKey(const ValueKey('quick save')), findsOneWidget);
       await press(tester, LogicalKeyboardKey.escape);
-      expect(window.calls, ['card 460x300'], reason: 'nothing to move back');
+      expect(window.calls, ['card 460x250'], reason: 'nothing to move back');
     });
   });
 }

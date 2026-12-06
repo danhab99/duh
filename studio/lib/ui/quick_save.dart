@@ -32,7 +32,6 @@ class _QuickSaveCardState extends State<QuickSaveCard> {
   final _message = TextEditingController();
   late final Timer _graceTimer;
   bool _inGrace = true;
-  String? _suggested;
 
   AppState get app => widget.app;
 
@@ -47,9 +46,6 @@ class _QuickSaveCardState extends State<QuickSaveCard> {
       if (!mounted) return;
       setState(() => _inGrace = false);
       _field.requestFocus();
-    });
-    app.suggestMessage().then((s) {
-      if (mounted) setState(() => _suggested = s.isEmpty ? null : s);
     });
   }
 
@@ -134,7 +130,9 @@ class _QuickSaveCardState extends State<QuickSaveCard> {
             enabled: !busy,
             onSubmitted: (_) => _save(),
             decoration: InputDecoration(
-              hintText: _suggested == null ? 'What changed? (optional)' : 'What changed? Empty: “$_suggested”',
+              // The suggested message's first line, as it will be once the
+              // files are picked (asking before picking says "Nothing changed").
+              hintText: 'What changed? Empty: “Update ${count(files.length + alsoPicked, 'file')}”',
               isDense: true,
             ),
           ),
