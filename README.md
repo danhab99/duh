@@ -19,13 +19,11 @@ who don't think in terminals. There's a command line, and a desktop app,
 
 ## Install
 
-
-```
 ### Try it out with Nix
 
-nix run github:danhab99/duh#duh
-
-nix run github:danhab99/duh#studio
+```bash
+nix run github:danhab99/duh#duh      # the command line
+nix run github:danhab99/duh#studio   # the desktop app
 ```
 
 On a Mac with an Intel chip, newer Nix won't install; use the last one made
