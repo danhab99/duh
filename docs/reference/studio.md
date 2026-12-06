@@ -5,7 +5,7 @@ line, so the two always agree, and you can use both on one space at the
 same time.
 
 - **Linux:** the AppImage from the
-  [releases](https://github.com/danhab99/duh/releases), or `nix run .#studio`,
+  [releases](https://github.com/duh-vcs/duh/releases), or `nix run .#studio`,
   or Home Manager ([Install](../../README.md#install)).
 - **Windows 10 and 11:** `duh-studio-windows.exe` from the
   releases. One file: the first start unpacks it into

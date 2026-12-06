@@ -88,7 +88,7 @@ const SEE_ALSO_MAIN: &str = r#".SH SEE ALSO
 \fBduh\-<command>\fR(1) for each command, for example \fBduh\-save\fR(1).
 .PP
 The guides, starting with "Getting started":
-https://github.com/danhab99/duh/tree/main/docs
+https://github.com/duh-vcs/duh/tree/main/docs
 "#;
 
 /// Write duh.1 and duh-<command>.1 for every command into `dir`.
@@ -116,7 +116,7 @@ pub fn write(dir: &Path) -> std::io::Result<()> {
             let mut page = Vec::new();
             man.render(&mut page)?;
             page.write_all(
-                format!(".SH SEE ALSO\n\\fBduh\\fR(1), and https://github.com/danhab99/duh/tree/main/docs\n").as_bytes(),
+                format!(".SH SEE ALSO\n\\fBduh\\fR(1), and https://github.com/duh-vcs/duh/tree/main/docs\n").as_bytes(),
             )?;
             fs::write(dir.join(man.get_filename()), page)?;
             sub(c, version, dir)?;

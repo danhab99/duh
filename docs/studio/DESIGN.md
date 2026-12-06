@@ -362,7 +362,7 @@ repeats itself, and it can be turned off per file.
   flake's nixpkgs) with the pub lock converted for Nix, no git-hosted packages,
   and the bridge library copied into the bundle's `lib/`, where the app loads
   it at start.
-- **One command**: `nix run .#studio`, or `nix run github:danhab99/duh#studio`
+- **One command**: `nix run .#studio`, or `nix run github:duh-vcs/duh#studio`
   from anywhere. `nix flake check` builds it too.
 - **Platforms**: Linux (x86_64 and ARM), Windows, and macOS on Apple silicon,
   all built by Nix. Linux is also an AppImage, Windows one `.exe` made on Linux

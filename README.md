@@ -22,14 +22,14 @@ who don't think in terminals. There's a command line, and a desktop app,
 ### Try it out with Nix
 
 ```bash
-nix run github:danhab99/duh#duh      # the command line
-nix run github:danhab99/duh#studio   # the desktop app
+nix run github:duh-vcs/duh#duh      # the command line
+nix run github:duh-vcs/duh#studio   # the desktop app
 ```
 
 On a Mac with an Intel chip, newer Nix won't install; use the last one made
 for Intel Macs: `sh <(curl -L https://releases.nixos.org/nix/nix-2.35.6/install)`.
 
-Each [release](https://github.com/danhab99/duh/releases) has files that
+Each [release](https://github.com/duh-vcs/duh/releases) has files that
 need nothing else installed:
 
 | File | For |
@@ -54,7 +54,7 @@ signed yet, so Windows SmartScreen will warn you the first time: choose
 > **macOS will block DUH the first time you open it. That's expected, and it
 > will stay that way.** Apple only stops blocking an app when its developer
 > pays for a yearly Apple developer account, and DUH won't. You can read
-> [all of its code](https://github.com/danhab99/duh) and see
+> [all of its code](https://github.com/duh-vcs/duh) and see
 > [how every download is built](.github/workflows/release.yml) instead.
 
 To open DUH Studio the first time:
@@ -93,7 +93,7 @@ Or add both to Home Manager. Studio installs a launcher entry, so it appears
 in rofi and application menus:
 
 ```nix
-# flake inputs: duh.url = "github:danhab99/duh";
+# flake inputs: duh.url = "github:duh-vcs/duh";
 home.packages = [
   inputs.duh.packages.${pkgs.system}.duh      # `duh`
   inputs.duh.packages.${pkgs.system}.studio   # `duh-studio`

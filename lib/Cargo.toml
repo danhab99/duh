@@ -19,7 +19,7 @@ gearhash = "0.1.3"
 globwalk = "0.9.1"
 url = "2.5.8"
 # Storage backends come from opendal, through a fork that removes its
-# remaining ties to tokio (github.com/danhab99/opendal, branch
+# remaining ties to tokio (github.com/duh-vcs/opendal, branch
 # plainwire/no-runtime-0.59: v0.59.5 plus small patches). Every crate is
 # pinned to the same commit and built without default features, so no
 # async runtime is built in (see deny.toml).
@@ -30,41 +30,41 @@ url = "2.5.8"
 # objects and databases cap value sizes, neither of which a repository can
 # survive. The local disk is DUH's own (lib/src/store.rs); FTP, FTPS and
 # SFTP are plainwire's; HDFS is reached through WebHDFS.
-opendal-core = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-core = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
 # What a program with no async runtime needs from OpenDAL: a blocking HTTP
 # transport, FTP/FTPS and SFTP backends, and a credential-file reader
 # (plainwire, ~/Documents/rust/plainwire; a local ref for now).
-plainwire_opendal = { git = "https://github.com/danhab99/plainwire", rev = "011b9c8d2208c2cd483715ef10ca7027c1f0cdd0" }
-opendal-service-aliyun-drive = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-alluxio = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-azblob = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-azdls = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-azfile = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-b2 = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-cos = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-dbfs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-dropbox = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-gdrive = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-gcs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-github = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-http = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-ipfs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-ipmfs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-koofr = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-lakefs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-obs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-onedrive = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-oss = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-pcloud = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-s3 = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-seafile = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-swift = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-tos = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-upyun = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-vercel-blob = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-webdav = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-webhdfs = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
-opendal-service-yandex-disk = { git = "https://github.com/danhab99/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+plainwire_opendal = { git = "https://github.com/duh-vcs/plainwire", rev = "1dc7c40451d5f9ae5138b5435dffc08a2c7f1cce" }
+opendal-service-aliyun-drive = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-alluxio = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-azblob = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-azdls = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-azfile = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-b2 = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-cos = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-dbfs = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-dropbox = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-gdrive = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-gcs = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-github = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-http = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-ipfs = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-ipmfs = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-koofr = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-lakefs = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-obs = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-onedrive = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-oss = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-pcloud = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-s3 = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-seafile = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-swift = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-tos = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-upyun = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-vercel-blob = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-webdav = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-webhdfs = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
+opendal-service-yandex-disk = { git = "https://github.com/duh-vcs/opendal", rev = "642e69d4a0b726a2a3f95ea9fc1f18c199dff4ff", default-features = false }
 
 # DUH reports every failure as an error; it doesn't panic. `nix flake check`
 # builds this crate with clippy and fails on any of these outside tests.

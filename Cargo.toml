@@ -17,6 +17,6 @@ strip = true
 
 # reqsign-google 3.0.4 with its tokio timer made optional (the timeout on
 # executable-sourced Google credentials), so GCS needs no runtime: a fork on
-# GitHub (danhab99/reqsign, branch plainwire/no-runtime-google-3.0.4).
+# GitHub (duh-vcs/reqsign, branch plainwire/no-runtime-google-3.0.4).
 [patch.crates-io]
-reqsign-google = { git = "https://github.com/danhab99/reqsign", rev = "0566924924f6806016350fdca272b6b500c5cb0b" }
+reqsign-google = { git = "https://github.com/duh-vcs/reqsign", rev = "0566924924f6806016350fdca272b6b500c5cb0b" }

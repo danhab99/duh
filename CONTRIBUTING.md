@@ -23,7 +23,7 @@ Everything builds with [Nix](https://nixos.org/download). You don't need
 Rust, Flutter or anything else installed.
 
 ```bash
-git clone https://github.com/danhab99/duh
+git clone https://github.com/duh-vcs/duh
 cd duh
 nix develop            # Rust, rust-analyzer, just
 nix develop .#studio   # also Flutter and the bridge code generator

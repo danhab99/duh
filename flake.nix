@@ -238,7 +238,7 @@
           checks = [ cliBans duhTests versions panicFree ];
           meta = with pkgs.lib; {
             description = "deduplicative update helper";
-            homepage = "https://github.com/danhab99/duh";
+            homepage = "https://github.com/duh-vcs/duh";
             license = licenses.mit;
             mainProgram = "duh";
             maintainers = [{
@@ -294,7 +294,7 @@
         # hash covers all the crates in a repo, fetched once.
         gitDepHashes = {
           "opendal-core-0.59.5" = "sha256-t4lGzC0+02qxAEdE2p3i4xCII1pEalEIeeD7PaOwHME=";
-          "plainwire_opendal-0.0.0" = "sha256-x5X9QkHZQ84ANDIuof5dYJ4ol5OKx0XKhvi4riFkQkw=";
+          "plainwire_opendal-0.0.0" = "sha256-ltXMuJW0D34SV/5m0IVxMYRyCcLgDMUZUnyZ57F/3/k=";
           "reqsign-google-3.0.4" = "sha256-5WoLABlMbb/vlVmeAzTF02bXdcPXl0iWhVdvhN9R/kY=";
         };
 
