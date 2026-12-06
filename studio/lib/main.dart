@@ -18,6 +18,8 @@ import 'ui/widgets.dart';
 import 'window.dart';
 
 Future<void> main(List<String> args) async {
+  // Before anything talks to the runner (the window's channel, below).
+  WidgetsFlutterBinding.ensureInitialized();
   await RustLib.init(externalLibrary: _engineLibrary());
   final engine = BridgeEngine();
 
