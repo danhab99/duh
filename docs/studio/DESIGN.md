@@ -282,14 +282,27 @@ inside it instead.
 
 What each system allows decides how much of that happens. Each does the most
 it allows and falls back quietly; nothing waits on the window manager or
-fails because of it:
+fails because of it. When the card can't come forward, a system notification
+says it's there, with a **Save** button where the system allows buttons;
+either way the card also waits inside Studio. In Do Not Disturb no card
+comes forward anywhere: only the notification, which the system holds.
 
-| System | Comes forward, centred on your screen | Gets the keyboard |
-|---|---|---|
-| Windows | Yes, on top of the window you're using | Asks; Windows refuses an app that wasn't the last one you typed in, unless Alt was pressed, so Studio presses Alt first (what many apps do). If refused, it stays on top and the taskbar button flashes |
-| macOS 14+ | Yes | Asks; since macOS 14 the system may say no, and then the card waits on top |
-| Linux, X11 | Yes, on the monitor of the window you're using. It becomes a dialog for the moment, which tiling window managers (i3, bspwm…) float; afterwards it goes back to its own workspace, by name on i3, which deletes empty workspaces | Asks; most window managers say yes |
-| Linux, Wayland (KDE, Sway, Hyprland, GNOME) | Wayland lets no app place itself or know where your other windows are: the window stays where it is, and the card waits inside it for when you switch to Studio | No app takes the keyboard unasked. Studio asks to be shown; whether the desktop then points at it is the desktop's choice (sway shows nothing; GTK's request is made for GNOME) |
+| System | The card | When it can't get the keyboard | Do Not Disturb |
+|---|---|---|---|
+| Windows | Studio's window, centred on the monitor you're using, on top. Asks for the keyboard with Alt held, which Windows requires of an app you weren't typing in | It stays on top, the taskbar button flashes, and a notification says it's there; clicking it brings Studio forward. Windows' notifications have no buttons for an app not registered with it | Focus Assist's quiet hours, a presentation or a full-screen app: only the notification |
+| macOS 14+ | Studio's window, centred on the screen with the keyboard, floating | It floats and waits, and a notification with **Save** and **Open DUH Studio** says it's there. Permission to notify is asked when quick save is turned on | Nothing tells an app like Studio whether a Focus mode is on; the notification follows it by itself, the card doesn't |
+| Linux, X11 | Studio's window, centred on the monitor you're using. It becomes a dialog for the moment, which tiling window managers (i3, bspwm…) float; afterwards it goes back to its own workspace, by name on i3, which deletes empty workspaces | A notification with **Save** and **Open DUH Studio** | Read from the notification service (the standard property, dunst, mako, SwayNotificationCenter) or GNOME's setting: only the notification |
+| Linux, Wayland with overlays (KDE, Sway, Hyprland) | Wayland lets no app move its window, so Studio shows a card of its own over everything (wlr-layer-shell), in Studio's colors, with the keyboard; the desktop centres it on the screen in use | — (an overlay is given the keyboard) | The same as X11 |
+| Linux, Wayland without (GNOME) | — | A notification with **Save** and **Open DUH Studio**; clicking it hands Studio the token that lets it come forward | The same as X11 |
+
+How far each was tried: X11 under openbox and i3 (the card, the keyboard
+coming back, a stray Enter making no save, the workspace coming back);
+Wayland under sway (its own card took the keyboard, a typed message and
+Enter saved, Escape gave the keyboard back), under weston with dunst (the
+notification's Save saved) and under sway with dunst paused (no card, the
+notification held). Windows and macOS are built and start, but none of
+their card or notifications has been tried on a real machine: reports are
+welcome.
 
 Studio runs as a native Wayland app on Wayland desktops (checked under
 sway: `xdg_shell`, with or without XWayland present) and as an X11 app
@@ -300,13 +313,6 @@ notifications shouldn't take the keyboard. This isn't a notification: it
 answers something you just did on purpose. Their other rules still hold:
 it's never the only way to save (the main window has everything), it never
 repeats itself, and it can be turned off per file.
-
-**Later.** A system notification with a Save button, for when the card can't
-get the keyboard (GNOME on Wayland above all, where clicking a notification
-is what allows an app forward), and for when the system is in Do Not Disturb
-or a Focus session, when the card shouldn't appear at all. On KDE, Sway and
-Hyprland the card could be a layer-shell overlay, which those desktops let
-take the keyboard and centre on the screen you last used.
 
 ### Look and feel
 
@@ -452,10 +458,11 @@ Not done yet, roughly in order of value:
 - [x] Spec (§5, "Quick save")
 - [x] Noticing a file saved in an editor: settled, changed, not left behind, not turned off (`studio/lib/quick_save.dart`)
 - [x] The card: Enter saves, Escape closes, 300 ms of ignored keys, always / don't ask per file (`studio/lib/ui/quick_save.dart`)
-- [x] The window becoming the card and back (`studio/window/`): Linux X11 driven for real under openbox (centred, took the keyboard, gave it back, and a stray Enter made no save) and i3 (floated on the workspace in use, then back to its own, tiled); Wayland driven under sway (the card waits inside); Windows built, not run; macOS built in CI only
+- [x] The window becoming the card and back (`studio/window/`), on every system, as far as each allows (see "How far each was tried" above)
+- [x] A notification with a Save button where the card can't come forward, and Do Not Disturb (Linux, Windows, macOS)
+- [x] Its own card on Wayland desktops with overlays (KDE, Sway, Hyprland)
 - [x] Widget tests for the card and the rules (`studio/test/quick_save_test.dart`)
 - [ ] Someone trying it with FreeCAD, Photoshop and Blender
-- [ ] Later: a notification with a Save button; layer-shell overlay on KDE, Sway, Hyprland
 
 ### Size and tokens
 
