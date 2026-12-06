@@ -338,3 +338,10 @@ The desktop app's design and plan are in
 - **Git LFS** and **DVC**: large files stored beside git, as pointers.
 - **Perforce** and **Plastic SCM**: commercial version control popular with
   game and film studios.
+
+## License
+
+DUH is free and open source, under your choice of the
+[MIT license](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), as
+is usual for Rust. Use it, change it and share it, for anything.
+Contributions are taken under the same terms.

@@ -72,10 +72,11 @@ target_link_libraries(''${BINARY_NAME} PRIVATE flutter)'
     --replace-fail '"FileDescription", "duh_studio"' '"FileDescription", "DUH Studio"' \
     --replace-fail '"InternalName", "duh_studio"' '"InternalName", "DUH Studio"' \
     --replace-fail '"ProductName", "duh_studio"' '"ProductName", "DUH Studio"'
-  # The template stamps the year it ran; pin the line, so the scaffold is
-  # the same whenever it's made.
+  # The template stamps the year it ran and "All rights reserved"; DUH is
+  # MIT OR Apache-2.0, and the line is pinned so the scaffold is the same
+  # whenever it's made.
   grep -q '"LegalCopyright", "Copyright (C) [0-9]* dev.duh. All rights reserved."' Runner.rc
-  sed -i 's/"LegalCopyright", "Copyright (C) [0-9]* dev.duh. All rights reserved."/"LegalCopyright", "Copyright (C) 2026 duh. All rights reserved."/' Runner.rc
+  sed -i 's/"LegalCopyright", "Copyright (C) [0-9]* dev.duh. All rights reserved."/"LegalCopyright", "Copyright (C) 2026 Dan Habot. MIT OR Apache-2.0."/' Runner.rc
 
   # Built with MinGW, not MSVC: windres wants forward slashes, and MinGW's
   # linker doesn't embed the manifest as MSVC's does, so the resource script

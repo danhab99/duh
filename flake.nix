@@ -239,7 +239,7 @@
           meta = with pkgs.lib; {
             description = "deduplicative update helper";
             homepage = "https://github.com/duh-vcs/duh";
-            license = licenses.mit;
+            license = with licenses; [ mit asl20 ];
             mainProgram = "duh";
             maintainers = [{
               name = "Dan Habot";
