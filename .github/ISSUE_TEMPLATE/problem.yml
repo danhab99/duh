@@ -1,0 +1,81 @@
+name: Something doesn't work
+description: DUH or DUH Studio did something wrong, crashed, or wouldn't start
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying DUH. Most computers it runs on haven't been tried by anyone yet, so a report like this is the most useful thing you can send.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what you expected instead.
+      placeholder: I saved body.FCStd in FreeCAD and the quick-save card didn't show up.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be made to happen again?
+      placeholder: |
+        1. Open a space in DUH Studio
+        2. Turn on quick save
+        3. Save a file in FreeCAD
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: DUH version
+      description: "`duh --version`, or the version in the release's name."
+      placeholder: "0.4.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: how
+    attributes:
+      label: How did you get it?
+      options:
+        - A download from the releases page
+        - nix run
+        - Home Manager or another Nix setup
+        - Built it myself
+    validations:
+      required: true
+
+  - type: dropdown
+    id: system
+    attributes:
+      label: Computer
+      options:
+        - Windows 11
+        - Windows 10
+        - Mac with an Apple chip
+        - Mac with an Intel chip
+        - Linux (Intel or AMD)
+        - Linux (ARM)
+    validations:
+      required: true
+
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop, on Linux
+      description: KDE, GNOME, Hyprland, Sway, i3…, and whether it's Wayland or X11 (`echo $XDG_SESSION_TYPE`). On Windows or macOS, the version.
+      placeholder: KDE Plasma 6, Wayland
+    validations:
+      required: false
+
+  - type: textarea
+    id: output
+    attributes:
+      label: What it printed
+      description: Any error message, or what DUH Studio prints when started from a terminal. Remove passwords and keys first.
+      render: text
+    validations:
+      required: false
