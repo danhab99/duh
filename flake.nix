@@ -39,7 +39,7 @@
         # and nowhere else (`checks.versions`): the builds below put it into
         # everything that reports it. cargo and Flutter run by hand, in the
         # dev shells, say 0.0.0. `just release` changes it.
-        version = "0.3.4";
+        version = "0.4.0";
 
         # One toolchain (pinned by flake.lock) for both the package and the dev shell.
         rustToolchain = pkgs.rust-bin.nightly.latest.default.override {
