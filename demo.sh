@@ -208,6 +208,9 @@ QUARTER=$((SIZE / 4))
 
 run start
 status_is "nothing"
+# Its settings will hold places' passwords and keys: only this user may read them.
+[[ "$(stat -c %a .duh/config)" == 600 ]] || fail ".duh/config should be private (600), is $(stat -c %a .duh/config)"
+ok "the space's settings are readable by its owner alone"
 
 # ===========================================================================
 part "Part 1: every way to edit a file"
