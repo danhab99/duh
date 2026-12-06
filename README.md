@@ -10,10 +10,12 @@ drafts, history, sharing) but it's built for big binary files and for people
 who don't think in terminals. There's a command line, and a desktop app,
 **DUH Studio**, that does the same things in a window.
 
-> **Status:** young and single-author. The storage engine is tested hard (see
-> [How we know it works](#how-we-know-it-works)), but the save format may
-> still change before 1.0. There is no merging: two people editing the same
-> draft take turns.
+> **Status:** young, experimental and single-author. The storage engine is
+> tested hard (see [How we know it works](#how-we-know-it-works)), but the
+> save format may still change before 1.0, so **keep a backup of anything you
+> put in DUH** until then. There is no merging: two people editing the same
+> draft take turns. Reports of what works on your computer, and what doesn't,
+> are very welcome: [open an issue](https://github.com/duh-vcs/duh/issues/new/choose).
 
 ---
 
@@ -329,7 +331,7 @@ The desktop app's design and plan are in
 - Credentials from a secrets manager instead of plain-text settings.
 - Clearing out data no save needs any more (garbage collection).
 - Fetching only the versions you need from large spaces.
-- Image and model previews in Studio, and a macOS build.
+- Image and model previews in Studio.
 
 ## Related projects
 
