@@ -226,6 +226,81 @@ Found along the way, fixed as part of the move:
 7. **Check**: the health badge runs `check` with a progress ring and lists
    problems in plain words; it can check any place too (your S3 backup).
 
+### Quick save: saving from your editor
+
+You press Ctrl+S in FreeCAD, Photoshop or Blender, and Studio offers to make
+a save of that file there and then, without you switching to it. It's the
+daily loop (workflow 2) with the switching taken out.
+
+**What triggers it.** Studio already looks at the open space every 1.5 s. A
+file triggers a quick save when all of these hold:
+
+- its size or modified time changed, and then held still for one more look
+  (Photoshop and Blender write big files a piece at a time);
+- DUH sees it as changed or new, compared with the last save;
+- it isn't something editors leave behind: `.blend1`…`.blend32`, `.FCBak`,
+  `.FCStd1`…, anything ending in `~`, `.tmp`, `.bak`, `.swp`, `~$…` and
+  `.~lock.…` files, `.DS_Store`, `Thumbs.db`, or anything in an autosave folder;
+- you haven't said "don't ask" for it.
+
+Files saved in the same moment go into one quick save. Saving again while
+it's open adds to it rather than opening a second. Only the space that's
+open in Studio is watched, and only while Studio is running.
+
+**What it looks like.** A small card: the file's name (and the editor's,
+guessed from the extension: `.blend` is Blender, `.psd` Photoshop, `.FCStd`
+FreeCAD…), a message box that may stay empty (then the save gets the
+suggested message, as the Save button does), and:
+
+- **Save** (Enter) picks those files and saves.
+- **Not now** (Escape) closes it. The files stay changed in Studio, so
+  nothing is lost and the usual Save button still has them.
+- **Always save this file without asking** turns the card off for that file:
+  the next time it's saved in the editor, Studio saves it with the suggested
+  message and says so.
+- **Don't ask about this file** turns it off for that file, with nothing saved.
+
+Both choices are kept per space in Studio's settings (`quick-save.json`), not
+in the space, and can be undone from the card's file list in Studio.
+
+For the first 300 ms, keys other than Escape are ignored: you just pressed
+Ctrl+S and may still be typing, and a stray Enter mustn't make a save.
+
+**Where it appears.** Studio has one window, so the card *is* the window:
+Studio remembers where its window was, becomes the card in the middle of the
+screen you're working on, comes forward, and asks for the keyboard. When the
+card closes it goes back to where it was and hands the keyboard back to the
+editor. If Studio was already the window you were using, the card opens
+inside it instead.
+
+What each system allows decides how much of that happens. Each does the most
+it allows and falls back quietly; nothing waits on the window manager or
+fails because of it:
+
+| System | Comes forward, centred on your screen | Gets the keyboard |
+|---|---|---|
+| Windows | Yes, on top of the window you're using | Asks; Windows refuses an app that wasn't the last one you typed in, unless Alt was pressed, so Studio presses Alt first (what many apps do). If refused, it stays on top and the taskbar button flashes |
+| macOS 14+ | Yes | Asks; since macOS 14 the system may say no, and then the card waits on top |
+| Linux, X11 | Yes, on the monitor of the window you're using | Asks; most window managers say yes |
+| Linux, Wayland (KDE, Sway, Hyprland, GNOME) | Wayland lets no app place itself or know where your other windows are: the card opens where the desktop puts it | No app takes the keyboard unasked: GNOME shows "DUH Studio is ready", KDE highlights it in the taskbar |
+
+Studio runs as a native Wayland app on Wayland desktops (checked under
+sway: `xdg_shell`, with or without XWayland present) and as an X11 app
+everywhere else; `GDK_BACKEND=x11` makes it use XWayland.
+
+**Why it takes focus at all.** Windows, macOS, GNOME and KDE all say
+notifications shouldn't take the keyboard. This isn't a notification: it
+answers something you just did on purpose. Their other rules still hold:
+it's never the only way to save (the main window has everything), it never
+repeats itself, and it can be turned off per file.
+
+**Later.** A system notification with a Save button, for when the card can't
+get the keyboard (GNOME on Wayland above all, where clicking a notification
+is what allows an app forward), and for when the system is in Do Not Disturb
+or a Focus session, when the card shouldn't appear at all. On KDE, Sway and
+Hyprland the card could be a layer-shell overlay, which those desktops let
+take the keyboard and centre on the screen you last used.
+
 ### Look and feel
 
 - **Dark first, light too**, following the system.
@@ -365,6 +440,15 @@ Not done yet, roughly in order of value:
 - [x] Headless smoke test in `nix flake check`
 - [x] README: screenshots, `nix run .#studio`
 - [ ] Final pass with you on look and wording
+
+### Phase 5: quick save (medium)
+- [x] Spec (§5, "Quick save")
+- [ ] Noticing a file saved in an editor: settled, changed, not left behind, not turned off
+- [ ] The card: Enter saves, Escape closes, 300 ms of ignored keys, always / don't ask per file
+- [ ] The window becoming the card and back: Linux (X11, Wayland), Windows, macOS
+- [ ] Widget tests for the card and the rules
+- [ ] Someone trying it with FreeCAD, Photoshop and Blender
+- [ ] Later: a notification with a Save button; layer-shell overlay on KDE, Sway, Hyprland
 
 ### Size and tokens
 
