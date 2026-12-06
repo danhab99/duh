@@ -261,7 +261,8 @@ suggested message, as the Save button does), and:
 - **Don't ask about this file** turns it off for that file, with nothing saved.
 
 Both choices are kept per space in Studio's settings (`quick-save.json`), not
-in the space, and can be undone from the card's file list in Studio.
+in the space, and the command palette undoes them ("Offer to save … when
+it's saved in its editor", "Ask before saving …").
 
 For the first 300 ms, keys other than Escape are ignored: you just pressed
 Ctrl+S and may still be typing, and a stray Enter mustn't make a save.
@@ -282,7 +283,7 @@ fails because of it:
 | Windows | Yes, on top of the window you're using | Asks; Windows refuses an app that wasn't the last one you typed in, unless Alt was pressed, so Studio presses Alt first (what many apps do). If refused, it stays on top and the taskbar button flashes |
 | macOS 14+ | Yes | Asks; since macOS 14 the system may say no, and then the card waits on top |
 | Linux, X11 | Yes, on the monitor of the window you're using | Asks; most window managers say yes |
-| Linux, Wayland (KDE, Sway, Hyprland, GNOME) | Wayland lets no app place itself or know where your other windows are: the card opens where the desktop puts it | No app takes the keyboard unasked: GNOME shows "DUH Studio is ready", KDE highlights it in the taskbar |
+| Linux, Wayland (KDE, Sway, Hyprland, GNOME) | Wayland lets no app place itself or know where your other windows are: the window stays where it is, and the card waits inside it for when you switch to Studio | No app takes the keyboard unasked. Studio asks to be shown; whether the desktop then points at it is the desktop's choice (sway shows nothing; GTK's request is made for GNOME) |
 
 Studio runs as a native Wayland app on Wayland desktops (checked under
 sway: `xdg_shell`, with or without XWayland present) and as an X11 app
@@ -443,10 +444,10 @@ Not done yet, roughly in order of value:
 
 ### Phase 5: quick save (medium)
 - [x] Spec (§5, "Quick save")
-- [ ] Noticing a file saved in an editor: settled, changed, not left behind, not turned off
-- [ ] The card: Enter saves, Escape closes, 300 ms of ignored keys, always / don't ask per file
-- [ ] The window becoming the card and back: Linux (X11, Wayland), Windows, macOS
-- [ ] Widget tests for the card and the rules
+- [x] Noticing a file saved in an editor: settled, changed, not left behind, not turned off (`studio/lib/quick_save.dart`)
+- [x] The card: Enter saves, Escape closes, 300 ms of ignored keys, always / don't ask per file (`studio/lib/ui/quick_save.dart`)
+- [x] The window becoming the card and back (`studio/window/`): Linux X11 driven for real under openbox (centred, took the keyboard, gave it back, and a stray Enter made no save); Wayland driven under sway (the card waits inside); Windows built, not run; macOS built in CI only
+- [x] Widget tests for the card and the rules (`studio/test/quick_save_test.dart`)
 - [ ] Someone trying it with FreeCAD, Photoshop and Blender
 - [ ] Later: a notification with a Save button; layer-shell overlay on KDE, Sway, Hyprland
 
