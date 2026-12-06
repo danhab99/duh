@@ -32,6 +32,19 @@ pkgs.runCommand "duh-studio-scaffold-${flutter.version}" {
     --replace-fail 'gtk_window_set_title(window, "duh_studio")' \
       'gtk_window_set_title(window, "DUH Studio")'
 
+  # Quick save's window moves (studio/window/linux): the window becomes the
+  # card in front of the editor, and goes back.
+  cp ${../studio/window/linux}/window_card.h ${../studio/window/linux}/window_card.cc $out/linux/runner/
+  substituteInPlace $out/linux/runner/CMakeLists.txt \
+    --replace-fail '"my_application.cc"' '"my_application.cc" "window_card.cc"'
+  substituteInPlace $out/linux/runner/my_application.cc \
+    --replace-fail '#include "flutter/generated_plugin_registrant.h"' \
+      '#include "flutter/generated_plugin_registrant.h"
+#include "window_card.h"' \
+    --replace-fail '  fl_register_plugins(FL_PLUGIN_REGISTRY(view));' \
+      '  fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  window_card_register(window, view);'
+
   cd $out/windows/runner
   substituteInPlace main.cpp \
     --replace-fail 'window.Create(L"duh_studio",' 'window.Create(L"DUH Studio",'
